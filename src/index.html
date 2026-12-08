@@ -329,21 +329,35 @@
             </div>
           </div>
 
-          <!-- 內嵌控制台（橫跨左右兩欄全寬；啟動命令列參數已整合至「預設集與參數」頁） -->
-          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 h-[170px] shrink-0 overflow-hidden">
-            <div class="flex items-center justify-between shrink-0">
-              <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                <i data-lucide="terminal" class="w-3.5 h-3.5 accent-text"></i>
-                內嵌控制台
-              </span>
-              <div class="flex items-center gap-1.5">
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">NO-CMD</span>
-                <button onclick="clearLogs()" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">清除</button>
+          <!-- 內嵌控制台 + 右側服務按鈕 -->
+          <div class="flex gap-3 h-[170px] shrink-0">
+            <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 flex-1 min-w-0 min-h-0 overflow-hidden">
+              <div class="flex items-center justify-between shrink-0">
+                <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                  <i data-lucide="terminal" class="w-3.5 h-3.5 accent-text"></i>
+                  內嵌控制台
+                </span>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">NO-CMD</span>
+                  <button onclick="clearLogs()" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">清除</button>
+                </div>
+              </div>
+              <div id="console-output" class="console-scroll-box flex-1 min-h-0 bg-[#07090e] border border-slate-800/90 rounded-xl p-2 font-mono text-[10.5px] leading-snug overflow-y-auto overflow-x-hidden select-text">
+                <div class="text-slate-500 truncate">[Tauri Core] 啟動器已就緒，外部系統 CMD 小黑視窗已完全隱藏...</div>
+                <div class="text-blue-400/90 truncate">[Ready] 請點擊右下角「一鍵啟動 WebUI」開始執行。</div>
               </div>
             </div>
-            <div id="console-output" class="console-scroll-box flex-1 min-h-0 bg-[#07090e] border border-slate-800/90 rounded-xl p-2 font-mono text-[10.5px] leading-snug overflow-y-auto overflow-x-hidden select-text">
-              <div class="text-slate-500 truncate">[Tauri Core] 啟動器已就緒，外部系統 CMD 小黑視窗已完全隱藏...</div>
-              <div class="text-blue-400/90 truncate">[Ready] 請點擊右下角「一鍵啟動 WebUI」開始執行。</div>
+
+            <!-- 控制台右側：待機顯示「普通生成 / 無限生成」，生成中切換為「停止生成 / 跳過當前」 -->
+            <div class="w-[17%] min-w-[128px] max-w-[200px] flex flex-col gap-2 shrink-0">
+              <button id="btn-gen-left" onclick="handleLeftGenButtonClick()" disabled title="請先啟動 WebUI" class="flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-slate-500 bg-slate-800/60 border border-slate-700/60 flex items-center justify-center gap-1.5 cursor-not-allowed">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>普通生成</span>
+              </button>
+              <button id="btn-gen-right" onclick="handleRightGenButtonClick()" disabled title="請先啟動 WebUI" class="flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-slate-500 bg-slate-800/60 border border-slate-700/60 flex items-center justify-center gap-1.5 cursor-not-allowed">
+                <i data-lucide="infinity" class="w-3.5 h-3.5"></i>
+                <span>無限生成</span>
+              </button>
             </div>
           </div>
 
@@ -421,6 +435,20 @@
             </div>
           </div>
 
+          <!-- 1b. VAE 選擇 -->
+          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="palette" class="w-3.5 h-3.5 accent-text"></i>
+                VAE
+              </span>
+              <span id="vae-sync-badge" class="text-[10px] font-mono text-slate-400">未連線</span>
+            </div>
+            <select id="gen-vae-select" onchange="onSelectVae(this.value)" class="w-full min-w-0 bg-[#0b0e16] border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-blue-500 truncate">
+              <option value="">自動 / 模型內建</option>
+            </select>
+          </div>
+
           <!-- 2. 正向提示詞（自動載入 ui-config.json 內的 txt2img 提示詞） -->
           <div class="glass-card rounded-2xl p-2.5 flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
             <div class="flex items-center justify-between shrink-0">
@@ -444,18 +472,6 @@
               <button onclick="document.getElementById('gen-negative-prompt').value=''; saveGenFormState();" class="text-[10px] text-slate-500 hover:text-slate-300">清空</button>
             </div>
             <textarea id="gen-negative-prompt" oninput="saveGenFormState()" placeholder="輸入反向提示詞，例如：lowres, bad anatomy, bad hands, worst quality..." class="thin-scroll flex-1 min-h-0 w-full bg-[#090c13] border border-slate-800 focus:border-rose-500/60 rounded-xl p-2 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none resize-none select-text"></textarea>
-          </div>
-
-          <!-- 4. 待機時顯示「普通生成 / 無限生成」，開始後兩格同步切換為「停止生成 / 跳過當前」 -->
-          <div class="grid grid-cols-2 gap-2 shrink-0">
-            <button id="btn-gen-left" onclick="handleLeftGenButtonClick()" class="py-2.5 px-2 rounded-xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-              <span>普通生成</span>
-            </button>
-            <button id="btn-gen-right" onclick="handleRightGenButtonClick()" class="py-2.5 px-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/45 transition flex items-center justify-center gap-1.5 cursor-pointer">
-              <i data-lucide="infinity" class="w-3.5 h-3.5"></i>
-              <span>無限生成</span>
-            </button>
           </div>
 
           <!-- 5. 解析度（長*寬，中間附交換按鈕）、批次數量、每批數量 -->
@@ -495,12 +511,12 @@
             </div>
             <div class="flex items-center gap-2 text-[11px]">
               <span class="w-11 text-slate-400 shrink-0">步數</span>
-              <input id="gen-steps-range" type="range" min="1" max="150" step="1" value="28" oninput="syncGenField('steps', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+              <input id="gen-steps-range" type="range" min="1" max="150" step="1" value="28" oninput="syncGenField('steps', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
               <input id="gen-steps" type="number" min="1" max="150" step="1" value="28" oninput="syncGenField('steps', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
             </div>
             <div class="flex items-center gap-2 text-[11px]">
               <span class="w-11 text-slate-400 shrink-0">CFG</span>
-              <input id="gen-cfg-range" type="range" min="1" max="30" step="0.5" value="7" oninput="syncGenField('cfg', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+              <input id="gen-cfg-range" type="range" min="1" max="30" step="0.5" value="7" oninput="syncGenField('cfg', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
               <input id="gen-cfg" type="number" min="1" max="30" step="0.5" value="7" oninput="syncGenField('cfg', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
             </div>
           </div>
@@ -524,37 +540,37 @@
               <!-- 高解析步數 -->
               <div class="flex items-center gap-2 text-[11px]">
                 <span class="w-16 text-slate-400 shrink-0">高解析步數</span>
-                <input id="gen-hr-steps-range" type="range" min="0" max="60" step="1" value="15" oninput="syncHrField('steps', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-steps-range" type="range" min="0" max="60" step="1" value="15" oninput="syncHrField('steps', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
                 <input id="gen-hr-steps" type="number" min="0" max="150" step="1" value="15" oninput="syncHrField('steps', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
               </div>
 
               <!-- 放大至 n 倍率 -->
               <div class="flex items-center gap-2 text-[11px]">
                 <span class="w-16 text-slate-400 shrink-0">放大倍率</span>
-                <input id="gen-hr-scale-range" type="range" min="1" max="4" step="0.05" value="1.5" oninput="syncHrField('scale', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-scale-range" type="range" min="1" max="4" step="0.05" value="1.5" oninput="syncHrField('scale', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
                 <input id="gen-hr-scale" type="number" min="1" max="4" step="0.05" value="1.5" oninput="syncHrField('scale', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
               </div>
 
               <!-- 高解析度修復 CFG -->
               <div class="flex items-center gap-2 text-[11px]">
                 <span class="w-16 text-slate-400 shrink-0">修復 CFG</span>
-                <input id="gen-hr-cfg-range" type="range" min="1" max="20" step="0.5" value="7" oninput="syncHrField('cfg', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-cfg-range" type="range" min="1" max="20" step="0.5" value="7" oninput="syncHrField('cfg', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
                 <input id="gen-hr-cfg" type="number" min="1" max="30" step="0.5" value="7" oninput="syncHrField('cfg', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
               </div>
             </div>
           </div>
 
-          <!-- 7. 未啟動時顯示單顆「一鍵啟動 WebUI」；啟動後依序顯示「開啟網頁」、「重新整理網頁」、「停止服務」 -->
-          <div class="h-[52px] flex items-center gap-1.5 shrink-0">
-            <button id="btn-open-webui" onclick="openWebUIBrowser()" class="hidden flex-1 h-full px-2 rounded-2xl text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40 hover:bg-blue-500/25 transition items-center justify-center gap-1 cursor-pointer truncate">
-              <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0"></i>
-              <span>開啟網頁</span>
-            </button>
-            <button id="btn-reload-webui" onclick="reloadWebUIPage()" class="hidden flex-1 h-full px-2 rounded-2xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 transition items-center justify-center gap-1 cursor-pointer truncate">
+          <!-- 未啟動時顯示單顆「一鍵啟動 WebUI」；啟動後顯示「重新整理網頁 / 開啟網頁 / 停止服務」 -->
+          <div class="h-[52px] flex items-stretch gap-1.5 shrink-0">
+            <button id="btn-reload-webui" onclick="reloadWebUIPage()" class="hidden flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 transition items-center justify-center gap-1 cursor-pointer">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0"></i>
               <span>重新整理網頁</span>
             </button>
-            <button id="btn-launch-toggle" onclick="toggleWebUIService()" class="flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer truncate">
+            <button id="btn-open-webui" onclick="openWebUIBrowser()" class="hidden flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40 hover:bg-blue-500/25 transition items-center justify-center gap-1 cursor-pointer">
+              <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>開啟網頁</span>
+            </button>
+            <button id="btn-launch-toggle" onclick="toggleWebUIService()" class="flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer">
               <i data-lucide="play" class="w-3.5 h-3.5 fill-current shrink-0"></i>
               <span>一鍵啟動 WebUI</span>
             </button>
@@ -1371,7 +1387,111 @@
       }
     }
 
+    // ==================== VAE 選擇 ====================
+    let vaeApiMode = null; // 'modules' (Forge) | 'sd_vae' (A1111) | null (未連線)
+    let vaeItems = [];
+    let currentVaeValue = '';
+
+    const vaeBaseName = (p) => String(p || '').split(/[\\/]/).pop().toLowerCase();
+
+    function renderVaeOptions(items, selected) {
+      const sel = document.getElementById('gen-vae-select');
+      if (!sel) return;
+      vaeItems = items;
+      sel.innerHTML = '<option value="">自動 / 模型內建</option>' + items
+        .map(v => `<option value="${escapeHtml(v.value)}">${escapeHtml(v.label)}</option>`)
+        .join('');
+      const match = items.find(v => selected && vaeBaseName(v.value) === vaeBaseName(selected));
+      sel.value = match ? match.value : '';
+      currentVaeValue = sel.value;
+    }
+
+    function setVaeBadge(text, color) {
+      const badge = document.getElementById('vae-sync-badge');
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = `text-[10px] font-mono ${color}`;
+    }
+
+    function populateVaeFromLocal() {
+      if (vaeApiMode) return;
+      const items = localModelsList
+        .filter(m => m.model_type.toLowerCase() === 'vae')
+        .map(m => ({ label: m.name, value: m.sub_folder ? `${m.sub_folder}/${m.name}` : m.name }));
+      renderVaeOptions(items, currentVaeValue);
+      if (items.length) setVaeBadge('本機清單', 'text-slate-400');
+    }
+
+    async function fetchVaeList(endpoint) {
+      try {
+        const raw = await tauriInvoke('webui_api_request', {
+          port: detectedWebUiPort, method: 'GET', endpoint, body: null, timeout_secs: 15
+        });
+        const list = JSON.parse(raw || 'null');
+        return Array.isArray(list) ? list : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function syncVaeFromWebUi(opts) {
+      let list = await fetchVaeList('/sdapi/v1/sd-modules');
+      if (list) {
+        vaeApiMode = 'modules';
+        // sd-modules 同時包含文字編碼器，這裡只列出 VAE
+        const items = list
+          .filter(m => !/[\\/](text_encoder|clip)[\\/]/i.test(m.filename || ''))
+          .map(m => ({ label: m.model_name, value: m.filename || m.model_name }));
+        const loaded = opts.forge_additional_modules || [];
+        const active = loaded.find(p => items.some(v => vaeBaseName(v.value) === vaeBaseName(p)));
+        renderVaeOptions(items, active);
+      } else {
+        list = await fetchVaeList('/sdapi/v1/sd-vae');
+        if (!list) return;
+        vaeApiMode = 'sd_vae';
+        renderVaeOptions(list.map(m => ({ label: m.model_name, value: m.model_name })), opts.sd_vae);
+      }
+      setVaeBadge(`已同步 ${vaeItems.length} 個`, 'text-emerald-400');
+    }
+
+    async function onSelectVae(value) {
+      const sel = document.getElementById('gen-vae-select');
+      if (!tauriInvoke || !vaeApiMode) {
+        if (sel) sel.value = currentVaeValue;
+        showToast('請先啟動 WebUI，再切換 VAE', 'warning');
+        return;
+      }
+      setVaeBadge('切換中...', 'text-amber-300');
+      try {
+        const opts = JSON.parse(await tauriInvoke('webui_api_request', {
+          port: detectedWebUiPort, method: 'GET', endpoint: '/sdapi/v1/options', body: null, timeout_secs: 15
+        }));
+        let body;
+        if (vaeApiMode === 'modules') {
+          // 保留已載入的文字編碼器，只替換 VAE
+          const kept = (opts.forge_additional_modules || [])
+            .filter(p => !vaeItems.some(v => vaeBaseName(v.value) === vaeBaseName(p)));
+          body = { forge_additional_modules: value ? [...kept, value] : kept };
+          if (opts.sd_model_checkpoint) body.sd_model_checkpoint = opts.sd_model_checkpoint;
+        } else {
+          body = { sd_vae: value || 'Automatic' };
+        }
+        await tauriInvoke('webui_api_request', {
+          port: detectedWebUiPort, method: 'POST', endpoint: '/sdapi/v1/options',
+          body: JSON.stringify(body), timeout_secs: 60
+        });
+        currentVaeValue = value;
+        setVaeBadge('已切換', 'text-emerald-400');
+        showToast(`已切換 VAE：${sel?.selectedOptions[0]?.textContent || '自動'}`, 'success');
+      } catch (err) {
+        if (sel) sel.value = currentVaeValue;
+        setVaeBadge('切換失敗', 'text-rose-400');
+        showToast(`切換 VAE 失敗：${err}`, 'warning');
+      }
+    }
+
     function populateCheckpointsFromLocal() {
+      populateVaeFromLocal();
       populateHiresUpscalersFromLocal();
       populateSamplersFromLocal();
       const sel = document.getElementById('gen-checkpoint-select');
@@ -1460,6 +1580,7 @@
           renderGroupedCheckpointOptions(sel, items);
 
           checkpointsSyncedOnce = true;
+          updateGenerateButtonsUI();
           if (badge) {
             badge.textContent = `已同步 ${models.length} 個`;
             badge.className = 'text-[10px] font-mono text-emerald-400';
@@ -1471,6 +1592,7 @@
           if (opts.sd_model_checkpoint && sel) {
             sel.value = opts.sd_model_checkpoint;
           }
+          await syncVaeFromWebUi(opts);
         }
 
         if (upscalersRaw) {
@@ -1561,19 +1683,30 @@
 
       if (genMode === 'normal' || genMode === 'infinite') {
         leftBtn.disabled = false;
-        leftBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        leftBtn.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
         leftBtn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span>停止生成</span>';
 
         rightBtn.disabled = false;
-        rightBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        rightBtn.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
         rightBtn.innerHTML = '<i data-lucide="skip-forward" class="w-3.5 h-3.5"></i><span>跳過當前</span>';
+      } else if (!isRunning && !checkpointsSyncedOnce) {
+        // WebUI 尚未啟動（也未連上背景執行中的服務）：灰階鎖定
+        [leftBtn, rightBtn].forEach(b => {
+          b.disabled = true;
+          b.title = '請先啟動 WebUI';
+          b.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-slate-500 bg-slate-800/60 border border-slate-700/60 flex items-center justify-center gap-1.5 cursor-not-allowed';
+        });
+        leftBtn.innerHTML = '<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>普通生成</span>';
+        rightBtn.innerHTML = '<i data-lucide="infinity" class="w-3.5 h-3.5"></i><span>無限生成</span>';
       } else {
+        leftBtn.title = '';
+        rightBtn.title = '';
         leftBtn.disabled = false;
-        leftBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        leftBtn.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1.5 cursor-pointer';
         leftBtn.innerHTML = '<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>普通生成</span>';
 
         rightBtn.disabled = false;
-        rightBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/45 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        rightBtn.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-purple-200 bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/45 transition flex items-center justify-center gap-1.5 cursor-pointer';
         rightBtn.innerHTML = '<i data-lucide="infinity" class="w-3.5 h-3.5"></i><span>無限生成</span>';
       }
       lucide.createIcons();
@@ -1702,7 +1835,7 @@
         send_images: false,
         save_images: true,
         enable_hr: enableHr,
-        hr_additional_modules: [],
+        hr_additional_modules: ['Use same choices'],
         alwayson_scripts: alwaysonScripts
       };
 
@@ -2547,6 +2680,8 @@
       isRunning = false;
       isStarting = false;
       checkpointsSyncedOnce = false;
+      vaeApiMode = null;
+      setVaeBadge('未連線', 'text-slate-400');
       infiniteLoopStopRequested = true;
       genMode = 'idle';
       updateGenerateButtonsUI();
@@ -2567,7 +2702,7 @@
       }
 
       const btn = document.getElementById('btn-launch-toggle');
-      btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer truncate';
+      btn.className = 'flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer';
       btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>一鍵啟動 WebUI</span>';
       lucide.createIcons();
     }
@@ -2591,8 +2726,9 @@
       }
 
       const btn = document.getElementById('btn-launch-toggle');
-      btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1 cursor-pointer truncate';
+      btn.className = 'flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1 cursor-pointer';
       btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>停止服務</span>';
+      updateGenerateButtonsUI();
       lucide.createIcons();
 
       if (!checkpointsSyncedOnce) {
@@ -2629,7 +2765,7 @@
         }
 
         const btn = document.getElementById('btn-launch-toggle');
-        btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1 cursor-pointer truncate';
+        btn.className = 'flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1 cursor-pointer';
         btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>中止啟動</span>';
         lucide.createIcons();
 

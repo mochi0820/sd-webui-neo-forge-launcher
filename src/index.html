@@ -150,6 +150,11 @@
         <span>擴充套件管理</span>
       </button>
 
+      <button onclick="switchTab('imginfo')" id="nav-imginfo" class="nav-item w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+        <i data-lucide="scan-search" class="w-4 h-4 shrink-0"></i>
+        <span>生成資料</span>
+      </button>
+
       <button onclick="switchTab('settings')" id="nav-settings" class="nav-item w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
         <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
         <span>系統設定</span>
@@ -194,7 +199,7 @@
           <!-- 上半部主雙欄（5:4 比例） -->
           <div class="flex-1 min-h-0 grid grid-cols-9 gap-3 overflow-hidden">
 
-            <!-- 第 1 欄（5 欄）：頂部橫幅 + 最新圖片預覽（啟動命令列參數已整合至「預設集與參數」頁） -->
+            <!-- 第 1 欄（5 欄）：頂部橫幅 + 最新圖片預覽 -->
             <div class="col-span-5 min-h-0 flex flex-col gap-2.5 overflow-hidden">
               <!-- 頂部橫幅 -->
               <div class="rounded-2xl border border-slate-700/60 px-3 py-2 bg-gradient-to-r from-[#131b31] via-[#172038] to-[#1c1a36] flex items-center justify-between gap-2 shrink-0">
@@ -217,8 +222,10 @@
 
               <!-- 最新圖片預覽 -->
               <div class="glass-card rounded-2xl flex-1 min-h-0 relative overflow-hidden bg-black group flex items-center justify-center p-2">
-                <div class="relative h-full max-w-full aspect-square bg-black flex items-center justify-center overflow-hidden">
-                  <div id="latest-image-preview" class="w-full h-full bg-contain bg-center bg-no-repeat transition-all duration-300"></div>
+                <div class="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
+                  <div id="latest-image-preview" class="w-full h-full bg-contain bg-center bg-no-repeat transition-all duration-300 flex items-center justify-center">
+                    <img id="latest-image-preview-img" alt="主畫面預覽" class="hidden max-w-full max-h-full object-contain" />
+                  </div>
                   <div id="latest-image-empty" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 gap-2 pointer-events-none">
                     <i data-lucide="image" class="w-8 h-8 opacity-45"></i>
                     <span class="text-xs">最新圖片預覽</span>
@@ -329,39 +336,25 @@
             </div>
           </div>
 
-          <!-- 內嵌控制台 + 右側服務按鈕 -->
-          <div class="flex gap-3 h-[170px] shrink-0">
-            <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 flex-1 min-w-0 min-h-0 overflow-hidden">
-              <div class="flex items-center justify-between shrink-0">
-                <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                  <i data-lucide="terminal" class="w-3.5 h-3.5 accent-text"></i>
-                  內嵌控制台
-                </span>
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">NO-CMD</span>
-                  <button onclick="clearLogs()" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">清除</button>
-                </div>
-              </div>
-              <div id="console-output" class="console-scroll-box flex-1 min-h-0 bg-[#07090e] border border-slate-800/90 rounded-xl p-2 font-mono text-[10.5px] leading-snug overflow-y-auto overflow-x-hidden select-text">
-                <div class="text-slate-500 truncate">[Tauri Core] 啟動器已就緒，外部系統 CMD 小黑視窗已完全隱藏...</div>
-                <div class="text-blue-400/90 truncate">[Ready] 請點擊右下角「一鍵啟動 WebUI」開始執行。</div>
+          <!-- 內嵌控制台 -->
+          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 h-[170px] shrink-0 overflow-hidden">
+            <div class="flex items-center justify-between shrink-0">
+              <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="terminal" class="w-3.5 h-3.5 accent-text"></i>
+                內嵌控制台
+              </span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">NO-CMD</span>
+                <button onclick="clearLogs()" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">清除</button>
               </div>
             </div>
-
-            <!-- 控制台右側：待機顯示「普通生成 / 無限生成」，生成中切換為「停止生成 / 跳過當前」 -->
-            <div class="w-[17%] min-w-[128px] max-w-[200px] flex flex-col gap-2 shrink-0">
-              <button id="btn-gen-left" onclick="handleLeftGenButtonClick()" disabled title="請先啟動 WebUI" class="flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-slate-500 bg-slate-800/60 border border-slate-700/60 flex items-center justify-center gap-1.5 cursor-not-allowed">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                <span>普通生成</span>
-              </button>
-              <button id="btn-gen-right" onclick="handleRightGenButtonClick()" disabled title="請先啟動 WebUI" class="flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-slate-500 bg-slate-800/60 border border-slate-700/60 flex items-center justify-center gap-1.5 cursor-not-allowed">
-                <i data-lucide="infinity" class="w-3.5 h-3.5"></i>
-                <span>無限生成</span>
-              </button>
+            <div id="console-output" class="console-scroll-box flex-1 min-h-0 bg-[#07090e] border border-slate-800/90 rounded-xl p-2 font-mono text-[10.5px] leading-snug overflow-y-auto overflow-x-hidden select-text">
+              <div class="text-slate-500 truncate">[Tauri Core] 啟動器已就緒，外部系統 CMD 小黑視窗已完全隱藏...</div>
+              <div class="text-blue-400/90 truncate">[Ready] 請點擊右下角「一鍵啟動 WebUI」開始執行。</div>
             </div>
           </div>
 
-          <!-- 下半部：CPU, RAM, GPU 橫向狀態列（雙行自動換行，隨雙色主題動態變色） -->
+          <!-- 下半部：CPU, RAM, GPU 橫向狀態列 -->
           <div class="h-[88px] bg-[#090b10] border rounded-2xl px-3 grid grid-cols-3 divide-x divide-slate-800/90 items-center shrink-0 transition-colors duration-300" style="border-color: var(--accent-border); box-shadow: inset 0 0 20px var(--accent-glow);">
             <!-- CPU -->
             <div class="flex items-stretch gap-2 pr-3 pl-1 h-[66px] min-w-0">
@@ -416,7 +409,7 @@
         <!-- ==================== 右側直欄（3 欄）：直接生圖控制與啟動按鈕 ==================== -->
         <div class="col-span-3 min-h-0 flex flex-col gap-2.5 overflow-hidden">
 
-          <!-- 1. 選取權重存檔點與重新整理模型按鈕（依資料夾與字母順序排列） -->
+          <!-- 1. 選取權重存檔點與重新整理模型按鈕 -->
           <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
@@ -435,23 +428,7 @@
             </div>
           </div>
 
-          <!-- 1b. VAE / Text Encoder（可複選） -->
-          <div id="vae-card" class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0 relative" style="z-index: 30;">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
-                <i data-lucide="palette" class="w-3.5 h-3.5 accent-text"></i>
-                VAE / Text Encoder
-              </span>
-              <span id="vae-sync-badge" class="text-[10px] font-mono text-slate-400">未連線</span>
-            </div>
-            <button id="gen-vae-button" type="button" onclick="toggleVaeMenu()" class="w-full min-w-0 bg-[#0b0e16] border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-mono text-slate-200 text-left flex items-center gap-1.5 hover:border-blue-500">
-              <span id="gen-vae-summary" class="flex-1 min-w-0 break-all max-h-12 overflow-y-auto thin-scroll">自動 / 模型內建</span>
-              <span class="shrink-0 text-slate-500">▾</span>
-            </button>
-            <div id="gen-vae-menu" class="hidden thin-scroll absolute left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-600 bg-[#0b0e16] p-1 shadow-2xl"></div>
-          </div>
-
-          <!-- 2. 正向提示詞（自動載入 ui-config.json 內的 txt2img 提示詞） -->
+          <!-- 2. 正向提示詞 -->
           <div class="glass-card rounded-2xl p-2.5 flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
             <div class="flex items-center justify-between shrink-0">
               <span class="text-[11px] font-bold text-emerald-300 flex items-center gap-1">
@@ -465,7 +442,7 @@
             <textarea id="gen-positive-prompt" oninput="saveGenFormState()" placeholder="輸入正向提示詞，例如：masterpiece, best quality, 1girl, solo..." class="thin-scroll flex-1 min-h-0 w-full bg-[#090c13] border border-slate-800 focus:border-emerald-500/60 rounded-xl p-2 text-xs font-mono text-slate-100 leading-relaxed focus:outline-none resize-none select-text"></textarea>
           </div>
 
-          <!-- 3. 反向提示詞（自動載入 ui-config.json 內的 txt2img 反向提示詞） -->
+          <!-- 3. 反向提示詞 -->
           <div class="glass-card rounded-2xl p-2.5 flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
             <div class="flex items-center justify-between shrink-0">
               <span class="text-[11px] font-bold text-rose-300 flex items-center gap-1">
@@ -476,7 +453,19 @@
             <textarea id="gen-negative-prompt" oninput="saveGenFormState()" placeholder="輸入反向提示詞，例如：lowres, bad anatomy, bad hands, worst quality..." class="thin-scroll flex-1 min-h-0 w-full bg-[#090c13] border border-slate-800 focus:border-rose-500/60 rounded-xl p-2 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none resize-none select-text"></textarea>
           </div>
 
-          <!-- 5. 解析度（長*寬，中間附交換按鈕）、批次數量、每批數量 -->
+          <!-- 4. 普通生成 / 無限生成 與 停止生成 / 跳過當前 -->
+          <div class="grid grid-cols-2 gap-2 shrink-0">
+            <button id="btn-gen-left" onclick="handleLeftGenButtonClick()" class="py-2.5 px-2 rounded-xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>普通生成</span>
+            </button>
+            <button id="btn-gen-right" onclick="handleRightGenButtonClick()" class="py-2.5 px-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/45 transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="infinity" class="w-3.5 h-3.5"></i>
+              <span>無限生成</span>
+            </button>
+          </div>
+
+          <!-- 5. 解析度、批次數量、每批數量 -->
           <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-2 shrink-0">
             <div class="flex items-center gap-1.5">
               <div class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
@@ -513,12 +502,12 @@
             </div>
             <div class="flex items-center gap-2 text-[11px]">
               <span class="w-11 text-slate-400 shrink-0">步數</span>
-              <input id="gen-steps-range" type="range" min="1" max="150" step="1" value="28" oninput="syncGenField('steps', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
+              <input id="gen-steps-range" type="range" min="1" max="150" step="1" value="28" oninput="syncGenField('steps', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
               <input id="gen-steps" type="number" min="1" max="150" step="1" value="28" oninput="syncGenField('steps', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
             </div>
             <div class="flex items-center gap-2 text-[11px]">
               <span class="w-11 text-slate-400 shrink-0">CFG</span>
-              <input id="gen-cfg-range" type="range" min="1" max="30" step="0.5" value="7" oninput="syncGenField('cfg', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
+              <input id="gen-cfg-range" type="range" min="1" max="30" step="0.5" value="7" oninput="syncGenField('cfg', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
               <input id="gen-cfg" type="number" min="1" max="30" step="0.5" value="7" oninput="syncGenField('cfg', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
             </div>
           </div>
@@ -539,40 +528,37 @@
             </div>
 
             <div id="hires-controls-wrap" class="space-y-1.5 opacity-60 transition-opacity">
-              <!-- 高解析步數 -->
               <div class="flex items-center gap-2 text-[11px]">
                 <span class="w-16 text-slate-400 shrink-0">高解析步數</span>
-                <input id="gen-hr-steps-range" type="range" min="0" max="60" step="1" value="15" oninput="syncHrField('steps', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-steps-range" type="range" min="0" max="60" step="1" value="15" oninput="syncHrField('steps', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
                 <input id="gen-hr-steps" type="number" min="0" max="150" step="1" value="15" oninput="syncHrField('steps', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
               </div>
 
-              <!-- 放大至 n 倍率 -->
               <div class="flex items-center gap-2 text-[11px]">
                 <span class="w-16 text-slate-400 shrink-0">放大倍率</span>
-                <input id="gen-hr-scale-range" type="range" min="1" max="4" step="0.05" value="1.5" oninput="syncHrField('scale', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-scale-range" type="range" min="1" max="4" step="0.05" value="1.5" oninput="syncHrField('scale', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
                 <input id="gen-hr-scale" type="number" min="1" max="4" step="0.05" value="1.5" oninput="syncHrField('scale', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
               </div>
 
-              <!-- 高解析度修復 CFG -->
               <div class="flex items-center gap-2 text-[11px]">
                 <span class="w-16 text-slate-400 shrink-0">修復 CFG</span>
-                <input id="gen-hr-cfg-range" type="range" min="1" max="20" step="0.5" value="7" oninput="syncHrField('cfg', this.value)" class="flex-1 min-w-0 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-cfg-range" type="range" min="1" max="20" step="0.5" value="7" oninput="syncHrField('cfg', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
                 <input id="gen-hr-cfg" type="number" min="1" max="30" step="0.5" value="7" oninput="syncHrField('cfg', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
               </div>
             </div>
           </div>
 
-          <!-- 未啟動時顯示單顆「一鍵啟動 WebUI」；啟動後顯示「重新整理網頁 / 開啟網頁 / 停止服務」 -->
-          <div class="h-[52px] flex items-stretch gap-1.5 shrink-0">
-            <button id="btn-reload-webui" onclick="reloadWebUIPage()" class="hidden flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 transition items-center justify-center gap-1 cursor-pointer">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0"></i>
-              <span>重新整理網頁</span>
-            </button>
-            <button id="btn-open-webui" onclick="openWebUIBrowser()" class="hidden flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40 hover:bg-blue-500/25 transition items-center justify-center gap-1 cursor-pointer">
+          <!-- 7. WebUI 啟動 / 開啟網頁 / 重新整理網頁 / 停止服務 -->
+          <div class="h-[52px] flex items-center gap-1.5 shrink-0">
+            <button id="btn-open-webui" onclick="openWebUIBrowser()" class="hidden flex-1 h-full px-2 rounded-2xl text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40 hover:bg-blue-500/25 transition items-center justify-center gap-1 cursor-pointer truncate">
               <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0"></i>
               <span>開啟網頁</span>
             </button>
-            <button id="btn-launch-toggle" onclick="toggleWebUIService()" class="flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer">
+            <button id="btn-reload-webui" onclick="reloadWebUIPage()" class="hidden flex-1 h-full px-2 rounded-2xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 transition items-center justify-center gap-1 cursor-pointer truncate">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>重新整理網頁</span>
+            </button>
+            <button id="btn-launch-toggle" onclick="toggleWebUIService()" class="flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer truncate">
               <i data-lucide="play" class="w-3.5 h-3.5 fill-current shrink-0"></i>
               <span>一鍵啟動 WebUI</span>
             </button>
@@ -807,15 +793,128 @@
         </div>
       </section>
 
-      <!-- ==================== 5. 系統設定 (Settings) ==================== -->
-      <section id="tab-settings" class="hidden flex-1 min-h-0 flex-col gap-3 overflow-hidden">
-        <div class="shrink-0">
-          <h2 class="text-base font-bold text-white">啟動器系統設定</h2>
-          <p class="text-xs text-slate-400">設定 Neo Forge 本機路徑、啟動預設集、雙色 HEX 漸層主題與相片瀏覽器。</p>
+      <!-- ==================== 5. 生成資料與相片預覽 (Image Info & Photo Manager) ==================== -->
+      <section id="tab-imginfo" class="hidden flex-1 min-h-0 flex-col gap-3 overflow-hidden">
+        <div class="flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <h2 class="text-base font-bold text-white">圖片預覽、相片瀏覽器與生成資料</h2>
+            <p class="text-xs text-slate-400">管理主畫面顯示來源、瀏覽輸出圖庫相片，並點擊圖片讀取內嵌 PNG / EXIF 生成資料。</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="refreshSettingsPreviewAndGallery()" class="px-3 py-1.5 rounded-xl text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重新整理
+            </button>
+            <button onclick="applyCurrentPreviewToMainScreen(true)" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white accent-gradient hover:opacity-90">
+              套用至主畫面
+            </button>
+          </div>
         </div>
 
         <div class="flex-1 min-h-0 grid grid-cols-12 gap-4 overflow-hidden">
+          <!-- 左側：圖片預覽控制 + 相片瀏覽器 -->
           <div class="col-span-6 min-h-0 flex flex-col gap-3 overflow-hidden">
+            <div class="glass-card rounded-2xl p-4 flex-1 min-h-0 flex flex-col justify-between gap-3 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 shrink-0">
+                <h3 class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <i data-lucide="image-plus" class="w-4 h-4 accent-text"></i> 圖片預覽與相片瀏覽器
+                </h3>
+                <div class="flex items-center gap-2">
+                  <div class="inline-flex p-0.5 rounded-lg bg-[#0d1018] border border-slate-800">
+                    <button id="preview-mode-auto-btn" onclick="setPreviewSourceMode('auto', true)" class="px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white transition">自動抓最新</button>
+                    <button id="preview-mode-custom-btn" onclick="applyCurrentPreviewToMainScreen(true)" class="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition">套用至主畫面</button>
+                  </div>
+                  <label class="inline-flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer">
+                    <input id="toggle-dynamic-banner" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-blue-500" onchange="toggleDynamicBanner(this.checked)">
+                    <span>自動監看</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3.5 h-[144px] shrink-0">
+                <div class="h-full aspect-square rounded-xl border border-slate-800 bg-black relative overflow-hidden flex items-center justify-center shrink-0">
+                  <div id="settings-image-preview" class="w-full h-full bg-contain bg-center bg-no-repeat flex items-center justify-center">
+                    <img id="settings-image-preview-img" alt="分頁預覽" class="hidden max-w-full max-h-full object-contain" />
+                  </div>
+                  <div id="settings-image-empty" class="absolute inset-0 flex flex-col items-center justify-center text-[10px] text-slate-600 pointer-events-none gap-1">
+                    <i data-lucide="image" class="w-5 h-5 opacity-45"></i>
+                    <span>尚無圖片</span>
+                  </div>
+                  <div class="absolute inset-x-0 top-0 px-2 py-1 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-[9px] font-mono pointer-events-none">
+                    <span class="text-white font-bold">預覽</span>
+                    <span id="settings-preview-badge" class="text-emerald-300">自動最新</span>
+                  </div>
+                </div>
+
+                <div class="flex-1 min-w-0 h-full flex flex-col justify-between py-0.5">
+                  <div class="space-y-1 min-w-0">
+                    <div id="settings-preview-mode-title" class="text-[11px] text-emerald-400 font-semibold flex items-center gap-1.5">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                      <span>自動監看最新出圖</span>
+                    </div>
+                    <div id="settings-banner-file-label" class="text-xs font-mono text-slate-200 truncate">尚未偵測</div>
+                    <p id="settings-preview-mode-desc" class="text-[10px] text-slate-500 leading-snug line-clamp-2">
+                      偵測到輸出資料夾有新圖時自動更新；可點擊「套用至主畫面」鎖定顯示，或切回「自動抓最新」恢復連動。
+                    </p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="applyCurrentPreviewToMainScreen(true)" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white accent-gradient hover:opacity-90">套用至主畫面</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex-1 min-h-0 pt-2 border-t border-slate-800/90 flex flex-col justify-between gap-1.5 overflow-hidden">
+                <div class="flex items-center justify-between shrink-0">
+                  <span class="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
+                    <i data-lucide="image" class="w-3 h-3 accent-text"></i> 相片瀏覽器（點擊圖片讀取生成資料）
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    <span id="photo-browser-page-info" class="text-[10px] font-mono text-slate-400">0 張</span>
+                    <button id="photo-prev-btn" onclick="changePhotoBrowserPage(-1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 disabled:opacity-35">‹</button>
+                    <button id="photo-next-btn" onclick="changePhotoBrowserPage(1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 disabled:opacity-35">›</button>
+                  </div>
+                </div>
+                <div id="photo-browser-grid" class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
+                  <div class="w-full h-full rounded-xl bg-black border border-slate-800 flex items-center justify-center text-[11px] text-slate-500">尚未載入相片</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右側：圖片生成資料檢視區 -->
+          <div class="col-span-6 min-h-0 flex flex-col overflow-hidden">
+            <div class="glass-card rounded-2xl p-4 flex-1 min-h-0 flex flex-col justify-between gap-3 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i data-lucide="file-code-2" class="w-4 h-4 accent-text shrink-0"></i>
+                  <span id="imginfo-panel-filename" class="text-xs font-bold text-white truncate">尚未選取圖片</span>
+                  <span id="imginfo-panel-status" class="text-[10px] font-mono text-slate-400 shrink-0">待機中</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="copyGenInfoPanelText()" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">複製資料</button>
+                  <button onclick="applyCurrentPreviewToMainScreen(true)" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white accent-gradient hover:opacity-90">套用至主畫面</button>
+                </div>
+              </div>
+
+              <textarea id="imginfo-panel-text" readonly placeholder="點擊左側相片瀏覽器的圖片，即可在此讀取並檢視提示詞、步數、CFG、Seed 與模型等生成資料..." class="thin-scroll flex-1 min-h-0 w-full bg-[#090c13] border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none resize-none select-text"></textarea>
+
+              <div class="text-[11px] text-slate-500 flex items-center justify-between shrink-0">
+                <span>支援 PNG 內嵌 parameters / 文字區塊與 JPEG / WebP EXIF UserComment</span>
+                <button onclick="openMappedFolder('outputs')" class="accent-text hover:underline font-mono">開啟輸出目錄 →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. 系統設定 (Settings) ==================== -->
+      <section id="tab-settings" class="hidden flex-1 min-h-0 flex-col gap-3 overflow-hidden">
+        <div class="shrink-0">
+          <h2 class="text-base font-bold text-white">啟動器系統設定</h2>
+          <p class="text-xs text-slate-400">設定 Neo Forge 本機路徑、啟動預設集與雙色 HEX 漸層主題。</p>
+        </div>
+
+        <div class="flex-1 min-h-0 grid grid-cols-12 gap-4 overflow-hidden">
+          <div class="col-span-7 min-h-0 flex flex-col overflow-hidden">
             <div class="glass-card rounded-2xl p-4 flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
               <div class="space-y-2.5">
                 <h3 class="text-xs font-bold text-white flex items-center gap-2">
@@ -877,26 +976,9 @@
                 </div>
               </div>
             </div>
-
-            <div class="glass-card rounded-2xl p-4 flex flex-col gap-2 shrink-0">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-bold text-slate-200">參數預設集 (Config-Presets)</span>
-                  <div class="inline-flex p-0.5 rounded-lg bg-[#0d1018] border border-slate-800">
-                    <button id="settings-mode-txt2img" onclick="switchPresetMode('txt2img')" class="px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white">txt2img</button>
-                    <button id="settings-mode-img2img" onclick="switchPresetMode('img2img')" class="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white">img2img</button>
-                  </div>
-                </div>
-                <button onclick="switchTab('profiles')" class="text-[11px] accent-text hover:underline">管理全部預設集 →</button>
-              </div>
-              <select id="quick-config-preset-select" onchange="selectConfigPreset(this.value, true)" class="w-full bg-[#0e121d] border border-slate-700/90 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none truncate">
-                <option value="">尚未載入預設集</option>
-              </select>
-              <div id="quick-preset-summary-pills" class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono"></div>
-            </div>
           </div>
 
-          <div class="col-span-6 min-h-0 flex flex-col gap-3 overflow-hidden">
+          <div class="col-span-5 min-h-0 flex flex-col gap-3 overflow-hidden">
             <div class="glass-card rounded-2xl p-4 flex flex-col gap-2.5 shrink-0">
               <div class="flex items-center justify-between">
                 <h3 class="text-xs font-bold text-white flex items-center gap-2">
@@ -927,69 +1009,24 @@
               </div>
             </div>
 
-            <div class="glass-card rounded-2xl p-3.5 flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
-              <div class="flex items-center justify-between gap-2 shrink-0">
-                <h3 class="text-xs font-bold text-white flex items-center gap-1.5">
-                  <i data-lucide="image-plus" class="w-4 h-4 accent-text"></i> 圖片預覽與相片瀏覽器
-                </h3>
+            <div class="glass-card rounded-2xl p-4 flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
+              <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-200">參數預設集 (Config-Presets)</span>
                   <div class="inline-flex p-0.5 rounded-lg bg-[#0d1018] border border-slate-800">
-                    <button id="preview-mode-auto-btn" onclick="setPreviewSourceMode('auto', true)" class="px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white transition">自動抓最新</button>
-                    <button id="preview-mode-custom-btn" onclick="setPreviewSourceMode('custom', true)" class="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition">自選照片</button>
+                    <button id="settings-mode-txt2img" onclick="switchPresetMode('txt2img')" class="px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white">txt2img</button>
+                    <button id="settings-mode-img2img" onclick="switchPresetMode('img2img')" class="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white">img2img</button>
                   </div>
-                  <label class="inline-flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer">
-                    <input id="toggle-dynamic-banner" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-blue-500" onchange="toggleDynamicBanner(this.checked)">
-                    <span>自動監看</span>
-                  </label>
                 </div>
+                <button onclick="switchTab('profiles')" class="text-[11px] accent-text hover:underline">管理全部預設集 →</button>
               </div>
-
-              <div class="flex items-center gap-3.5 h-[136px] shrink-0">
-                <div class="h-full aspect-square rounded-xl border border-slate-800 bg-black relative overflow-hidden flex items-center justify-center shrink-0">
-                  <div id="settings-image-preview" class="w-full h-full bg-contain bg-center bg-no-repeat"></div>
-                  <div id="settings-image-empty" class="absolute inset-0 flex flex-col items-center justify-center text-[10px] text-slate-600 pointer-events-none gap-1">
-                    <i data-lucide="image" class="w-5 h-5 opacity-45"></i>
-                    <span>尚無圖片</span>
-                  </div>
-                  <div class="absolute inset-x-0 top-0 px-2 py-1 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-[9px] font-mono pointer-events-none">
-                    <span class="text-white font-bold">預覽</span>
-                    <span id="settings-preview-badge" class="text-emerald-300">自動最新</span>
-                  </div>
-                </div>
-
-                <div class="flex-1 min-w-0 h-full flex flex-col justify-between py-0.5">
-                  <div class="space-y-1 min-w-0">
-                    <div id="settings-preview-mode-title" class="text-[11px] text-emerald-400 font-semibold flex items-center gap-1.5">
-                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                      <span>自動監看最新出圖</span>
-                    </div>
-                    <div id="settings-banner-file-label" class="text-xs font-mono text-slate-200 truncate">尚未偵測</div>
-                    <p id="settings-preview-mode-desc" class="text-[10px] text-slate-500 leading-snug line-clamp-2">
-                      偵測到輸出資料夾有新圖時自動更新；亦可點擊下方相片瀏覽器切換為「自選照片」。
-                    </p>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <button onclick="pickCustomPreviewImage()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white accent-gradient hover:opacity-90">自選圖片...</button>
-                    <button onclick="refreshSettingsPreviewAndGallery()" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">重新整理</button>
-                    <button onclick="switchTab('launch')" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">查看首頁</button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex-1 min-h-0 pt-2 border-t border-slate-800/90 flex flex-col justify-between gap-1.5 overflow-hidden">
-                <div class="flex items-center justify-between shrink-0">
-                  <span class="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
-                    <i data-lucide="image" class="w-3 h-3 accent-text"></i> 相片瀏覽器（點擊圖片套用至主畫面）
-                  </span>
-                  <div class="flex items-center gap-1.5">
-                    <span id="photo-browser-page-info" class="text-[10px] font-mono text-slate-400">0 張</span>
-                    <button id="photo-prev-btn" onclick="changePhotoBrowserPage(-1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 disabled:opacity-35">‹</button>
-                    <button id="photo-next-btn" onclick="changePhotoBrowserPage(1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 disabled:opacity-35">›</button>
-                  </div>
-                </div>
-                <div id="photo-browser-grid" class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
-                  <div class="w-full h-full rounded-xl bg-black border border-slate-800 flex items-center justify-center text-[11px] text-slate-500">尚未載入相片</div>
-                </div>
+              <select id="quick-config-preset-select" onchange="selectConfigPreset(this.value, true)" class="w-full bg-[#0e121d] border border-slate-700/90 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none truncate">
+                <option value="">尚未載入預設集</option>
+              </select>
+              <div id="quick-preset-summary-pills" class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono"></div>
+              <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                <span>相片瀏覽與生成資料已移至獨立分頁</span>
+                <button onclick="switchTab('imginfo')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">前往生成資料 →</button>
               </div>
             </div>
           </div>
@@ -1073,6 +1110,9 @@
     let lastKnownImagePath = '';
     let lastSavedImageDataUrl = '';
     let lastSavedImageFileName = '';
+    let inspectedImagePath = '';
+    let inspectedImageDataUrl = '';
+    let inspectedImageFileName = '';
     let previewSourceMode = localStorage.getItem('neoforge_preview_mode') || 'auto';
     let customPreviewImagePath = localStorage.getItem('neoforge_custom_preview_path') || '';
     let galleryImagePaths = [];
@@ -1143,7 +1183,6 @@
       localStorage.setItem('neoforge_gen_form_state', JSON.stringify(state));
     }
 
-    // 寬高互換（放在長寬輸入框中間的按鈕）
     function swapWidthHeight() {
       const w = document.getElementById('gen-width');
       const h = document.getElementById('gen-height');
@@ -1154,7 +1193,6 @@
       saveGenFormState();
     }
 
-    // 與 syncHrField 相同模式，用於主生成面板的步數 / CFG 滑桿＋數字欄位同步
     function syncGenField(kind, val, save = true) {
       const rangeEl = document.getElementById(`gen-${kind}-range`);
       const numEl = document.getElementById(`gen-${kind}`);
@@ -1256,7 +1294,6 @@
       if (save) saveGenFormState();
     }
 
-    // 依資料夾與字母順序分組渲染權重存檔點選單
     function renderGroupedCheckpointOptions(sel, items) {
       if (!sel) return;
       const currentVal = sel.value;
@@ -1389,154 +1426,7 @@
       }
     }
 
-    // ==================== VAE / Text Encoder 複選 ====================
-    const VAE_MODULE_FOLDERS = ['vae', 'text_encoder', 'text_encoders', 'clip'];
-    let vaeConnected = false;
-    let vaeApiNames = [];
-    let vaeSelected = readPendingVae() || [];
-    let vaeApplyQueue = Promise.resolve();
-
-    function readPendingVae() {
-      try {
-        const v = JSON.parse(localStorage.getItem('neoforge_vae_pending') || 'null');
-        return Array.isArray(v) ? v : null;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function vaeBaseName(p) {
-      return String(p || '').split(/[\\/]/).pop();
-    }
-
-    // 清單來源：本機 models 資料夾 + WebUI 回報 + 目前已選取
-    function vaeNameList() {
-      const local = localModelsList
-        .filter(m => VAE_MODULE_FOLDERS.includes(m.model_type.toLowerCase()))
-        .map(m => m.name);
-      return [...new Set([...local, ...vaeApiNames, ...vaeSelected])]
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-    }
-
-    function setVaeBadge(text, color) {
-      const badge = document.getElementById('vae-sync-badge');
-      if (!badge) return;
-      badge.textContent = text;
-      badge.className = `text-[10px] font-mono ${color}`;
-    }
-
-    function renderVae() {
-      const menu = document.getElementById('gen-vae-menu');
-      const summary = document.getElementById('gen-vae-summary');
-      if (!menu || !summary) return;
-      const names = vaeNameList();
-      summary.textContent = vaeSelected.length ? vaeSelected.join('、') : '自動 / 模型內建';
-      menu.innerHTML = names.length
-        ? names.map(n => `<label class="flex items-start gap-2 px-2 py-1.5 rounded-lg text-[11px] font-mono text-slate-200 hover:bg-slate-800 cursor-pointer">
-              <input type="checkbox" value="${escapeHtml(n)}" ${vaeSelected.includes(n) ? 'checked' : ''} onchange="onToggleVae(this)" class="mt-0.5 shrink-0 accent-blue-500">
-              <span class="min-w-0 break-all">${escapeHtml(n)}</span>
-            </label>`).join('')
-        : '<div class="px-2 py-2 text-[11px] text-slate-500">找不到 VAE 或 Text Encoder 檔案</div>';
-    }
-
-    function populateVaeFromLocal() {
-      renderVae();
-      if (!vaeConnected) setVaeBadge(`本機 ${vaeNameList().length} 個`, 'text-slate-400');
-    }
-
-    function showVaeLoadedState() {
-      setVaeBadge(vaeSelected.length ? `已載入 ${vaeSelected.length} 個` : '模型內建', 'text-emerald-400');
-    }
-
-    function toggleVaeMenu() {
-      document.getElementById('gen-vae-menu')?.classList.toggle('hidden');
-    }
-
-    document.addEventListener('click', (e) => {
-      if (!document.getElementById('vae-card')?.contains(e.target)) {
-        document.getElementById('gen-vae-menu')?.classList.add('hidden');
-      }
-    });
-
-    async function webuiOptions() {
-      return JSON.parse(await tauriInvoke('webui_api_request', {
-        port: detectedWebUiPort, method: 'GET', endpoint: '/sdapi/v1/options', body: null, timeout_secs: 15
-      }));
-    }
-
-    async function postVaeModules(names, opts) {
-      const body = { forge_additional_modules: names };
-      if (opts.sd_model_checkpoint) body.sd_model_checkpoint = opts.sd_model_checkpoint;
-      await tauriInvoke('webui_api_request', {
-        port: detectedWebUiPort, method: 'POST', endpoint: '/sdapi/v1/options',
-        body: JSON.stringify(body), timeout_secs: 60
-      });
-    }
-
-    async function syncVaeFromWebUi(opts) {
-      try {
-        const list = JSON.parse(await tauriInvoke('webui_api_request', {
-          port: detectedWebUiPort, method: 'GET', endpoint: '/sdapi/v1/sd-modules', body: null, timeout_secs: 15
-        }));
-        if (Array.isArray(list)) vaeApiNames = list.map(m => vaeBaseName(m.filename || m.model_name)).filter(Boolean);
-      } catch (_) {} // 取不到時沿用本機清單
-
-      vaeConnected = true;
-      const pending = readPendingVae();
-      if (pending) {
-        // 啟動前先勾選的項目，連線後套用
-        try {
-          await postVaeModules(pending, opts);
-          localStorage.removeItem('neoforge_vae_pending');
-          vaeSelected = pending;
-        } catch (err) {
-          setVaeBadge('套用失敗', 'text-rose-400');
-          renderVae();
-          return;
-        }
-      } else {
-        vaeSelected = (opts.forge_additional_modules || []).map(vaeBaseName);
-      }
-      renderVae();
-      showVaeLoadedState();
-    }
-
-    function onToggleVae(box) {
-      vaeSelected = box.checked
-        ? [...vaeSelected.filter(n => n !== box.value), box.value]
-        : vaeSelected.filter(n => n !== box.value);
-      const wanted = [...vaeSelected];
-      localStorage.setItem('neoforge_vae_pending', JSON.stringify(wanted));
-      document.getElementById('gen-vae-summary').textContent = wanted.length ? wanted.join('、') : '自動 / 模型內建';
-      setVaeBadge('套用中...', 'text-amber-300');
-
-      // 依勾選順序逐次送出
-      vaeApplyQueue = vaeApplyQueue.then(async () => {
-        if (!tauriInvoke) return;
-        let opts;
-        try {
-          opts = await webuiOptions();
-        } catch (_) {
-          vaeConnected = false;
-          setVaeBadge('啟動後套用', 'text-slate-400');
-          return;
-        }
-        try {
-          await postVaeModules(wanted, opts);
-          vaeConnected = true;
-          if (localStorage.getItem('neoforge_vae_pending') === JSON.stringify(wanted)) {
-            localStorage.removeItem('neoforge_vae_pending');
-            showVaeLoadedState();
-          }
-        } catch (err) {
-          setVaeBadge('套用失敗', 'text-rose-400');
-          showToast(`套用 VAE / Text Encoder 失敗：${err}`, 'warning');
-        }
-      });
-    }
-
     function populateCheckpointsFromLocal() {
-      populateVaeFromLocal();
       populateHiresUpscalersFromLocal();
       populateSamplersFromLocal();
       const sel = document.getElementById('gen-checkpoint-select');
@@ -1625,7 +1515,6 @@
           renderGroupedCheckpointOptions(sel, items);
 
           checkpointsSyncedOnce = true;
-          updateGenerateButtonsUI();
           if (badge) {
             badge.textContent = `已同步 ${models.length} 個`;
             badge.className = 'text-[10px] font-mono text-emerald-400';
@@ -1637,7 +1526,6 @@
           if (opts.sd_model_checkpoint && sel) {
             sel.value = opts.sd_model_checkpoint;
           }
-          await syncVaeFromWebUi(opts);
         }
 
         if (upscalersRaw) {
@@ -1720,7 +1608,6 @@
       }
     }
 
-    // 待機顯示「普通生成 / 無限生成」，開始任一生成後兩格同步切換為「停止生成 / 跳過當前」
     function updateGenerateButtonsUI() {
       const leftBtn = document.getElementById('btn-gen-left');
       const rightBtn = document.getElementById('btn-gen-right');
@@ -1728,42 +1615,29 @@
 
       if (genMode === 'normal' || genMode === 'infinite') {
         leftBtn.disabled = false;
-        leftBtn.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        leftBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
         leftBtn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span>停止生成</span>';
 
         rightBtn.disabled = false;
-        rightBtn.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        rightBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
         rightBtn.innerHTML = '<i data-lucide="skip-forward" class="w-3.5 h-3.5"></i><span>跳過當前</span>';
-      } else if (!isRunning && !checkpointsSyncedOnce) {
-        // WebUI 尚未啟動（也未連上背景執行中的服務）：灰階鎖定
-        [leftBtn, rightBtn].forEach(b => {
-          b.disabled = true;
-          b.title = '請先啟動 WebUI';
-          b.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-slate-500 bg-slate-800/60 border border-slate-700/60 flex items-center justify-center gap-1.5 cursor-not-allowed';
-        });
-        leftBtn.innerHTML = '<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>普通生成</span>';
-        rightBtn.innerHTML = '<i data-lucide="infinity" class="w-3.5 h-3.5"></i><span>無限生成</span>';
       } else {
-        leftBtn.title = '';
-        rightBtn.title = '';
         leftBtn.disabled = false;
-        leftBtn.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        leftBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1.5 cursor-pointer';
         leftBtn.innerHTML = '<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>普通生成</span>';
 
         rightBtn.disabled = false;
-        rightBtn.className = 'flex-1 min-h-0 w-full px-2 rounded-2xl text-xs font-bold text-purple-200 bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/45 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        rightBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/45 transition flex items-center justify-center gap-1.5 cursor-pointer';
         rightBtn.innerHTML = '<i data-lucide="infinity" class="w-3.5 h-3.5"></i><span>無限生成</span>';
       }
       lucide.createIcons();
       initAllWheelPagers();
     }
 
-    // 從當前預設集組裝 ADetailer 與 ControlNet 擴充套件參數
     function buildAlwaysOnScriptsFromPreset(presetData) {
       const scripts = {};
       if (!presetData || typeof presetData !== 'object') return scripts;
 
-      // 1. 解析 ADetailer 槽位（支援 Slot 1 ~ Slot 8）
       const adEnabled = presetData['script_txt2img_adetailer_ad_main_accordion-checkbox'] !== false
         && presetData.script_txt2img_adetailer_ad_enable !== false;
       const suffixes = ['', '_2nd', '_3rd', '_4th', '_5th', '_6th', '_7th', '_8th'];
@@ -1815,7 +1689,6 @@
         scripts['ADetailer'] = { args: [true, false, ...adArgs] };
       }
 
-      // 2. 解析 ControlNet 槽位（符合 WebUI / Forge API 標準 ControlNet 結構）
       const cnUnits = [];
       for (let idx = 0; idx < 4; idx++) {
         const prefix = idx === 0 ? 'script_txt2img_controlnet_' : `script_txt2img_controlnet_${idx}_`;
@@ -1880,7 +1753,7 @@
         send_images: false,
         save_images: true,
         enable_hr: enableHr,
-        hr_additional_modules: ['Use same choices'],
+        hr_additional_modules: [],
         alwayson_scripts: alwaysonScripts
       };
 
@@ -2019,7 +1892,7 @@
       updateGenerateButtonsUI();
     }
 
-    // ==================== 動態高度分頁計算（填滿才換頁） ====================
+    // ==================== 動態高度分頁計算 ====================
     function calcDynamicPageSize(containerId, itemHeightPx, fallbackCount, subtractPx = 0) {
       const el = document.getElementById(containerId);
       if (!el) return fallbackCount;
@@ -2096,7 +1969,7 @@
     // ==================== 導航分頁切換 ====================
     function switchTab(tabId) {
       currentTab = tabId;
-      ['launch', 'profiles', 'models', 'extensions', 'settings'].forEach(t => {
+      ['launch', 'profiles', 'models', 'extensions', 'imginfo', 'settings'].forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
         if (sec) {
           sec.classList.add('hidden');
@@ -2133,6 +2006,7 @@
           renderWildcardTree(false);
         }
         else if (tabId === 'extensions') renderExtensions();
+        else if (tabId === 'imginfo') renderPhotoBrowserPage();
       });
     }
 
@@ -2395,20 +2269,36 @@
       lastSavedImageFileName = fileName;
 
       const previewEl = document.getElementById('latest-image-preview');
+      const previewImgEl = document.getElementById('latest-image-preview-img');
       const emptyEl = document.getElementById('latest-image-empty');
       const fnEl = document.getElementById('latest-image-filename');
       const titleEl = document.getElementById('preview-title-label');
-      if (previewEl) previewEl.style.backgroundImage = `url("${dataUrl}")`;
+
+      if (previewImgEl) {
+        previewImgEl.src = dataUrl;
+        previewImgEl.classList.remove('hidden');
+      }
+      if (previewEl) {
+        previewEl.style.backgroundImage = '';
+      }
       if (emptyEl) emptyEl.classList.add('hidden');
       if (fnEl) fnEl.textContent = fileName;
       if (titleEl) {
-        titleEl.textContent = previewSourceMode === 'custom' ? '自選圖片預覽' : '最新圖片預覽';
+        titleEl.textContent = previewSourceMode === 'custom' ? '套用至主畫面預覽' : '最新圖片預覽';
       }
 
       const setPrevEl = document.getElementById('settings-image-preview');
+      const setPrevImgEl = document.getElementById('settings-image-preview-img');
       const setEmptyEl = document.getElementById('settings-image-empty');
       const setLabelEl = document.getElementById('settings-banner-file-label');
-      if (setPrevEl) setPrevEl.style.backgroundImage = `url("${dataUrl}")`;
+
+      if (setPrevImgEl) {
+        setPrevImgEl.src = dataUrl;
+        setPrevImgEl.classList.remove('hidden');
+      }
+      if (setPrevEl) {
+        setPrevEl.style.backgroundImage = '';
+      }
       if (setEmptyEl) setEmptyEl.classList.add('hidden');
       if (setLabelEl) setLabelEl.textContent = fileName;
 
@@ -2427,13 +2317,13 @@
       if (previewSourceMode === 'custom') {
         if (autoBtn) autoBtn.className = 'px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition';
         if (customBtn) customBtn.className = 'px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white transition';
-        if (badgeEl) badgeEl.textContent = '自選鎖定';
+        if (badgeEl) badgeEl.textContent = '已套用主畫面';
         if (modeTitleEl) {
           modeTitleEl.className = 'text-[11px] text-amber-300 font-semibold flex items-center gap-1.5';
-          modeTitleEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>已鎖定自選照片</span>';
+          modeTitleEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>已套用至主畫面</span>';
         }
         if (modeDescEl) {
-          modeDescEl.textContent = '目前顯示你指定的相片，新出圖不會覆蓋主畫面；切回「自動抓最新」即可恢復連動。';
+          modeDescEl.textContent = '目前主畫面已鎖定顯示指定相片，新出圖不會覆蓋主畫面；切回「自動抓最新」即可恢復連動。';
         }
       } else {
         if (autoBtn) autoBtn.className = 'px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white transition';
@@ -2444,74 +2334,107 @@
           modeTitleEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>自動監看最新出圖</span>';
         }
         if (modeDescEl) {
-          modeDescEl.textContent = '偵測到輸出資料夾有新圖時自動更新；亦可點擊下方相片瀏覽器切換為「自選照片」。';
+          modeDescEl.textContent = '偵測到輸出資料夾有新圖時自動更新；可點擊「套用至主畫面」鎖定顯示，或切回「自動抓最新」恢復連動。';
         }
       }
     }
 
     async function setPreviewSourceMode(mode, notify = true) {
-      previewSourceMode = mode;
-      localStorage.setItem('neoforge_preview_mode', mode);
+      if (mode === 'custom') {
+        await applyCurrentPreviewToMainScreen(notify);
+        return;
+      }
+
+      previewSourceMode = 'auto';
+      localStorage.setItem('neoforge_preview_mode', 'auto');
       await persistAllSettings();
       updatePreviewModeButtonsUI();
       await setupOutputFolderWatcher();
-
-      if (mode === 'custom') {
-        if (customPreviewImagePath) {
-          await applyCustomImageFromPath(customPreviewImagePath, false);
-        } else if (galleryImagePaths.length > 0) {
-          await applyCustomImageFromPath(galleryImagePaths[0], false);
-        }
-        if (notify) showToast('已切換為「自選照片」模式', 'info');
-      } else {
-        lastKnownImagePath = '';
-        await pollLatestOutputImage(false);
-        if (notify) showToast('已切回「自動抓最新」模式', 'success');
-      }
+      lastKnownImagePath = '';
+      await pollLatestOutputImage(false);
+      if (notify) showToast('已切回「自動抓最新」模式', 'success');
       renderPhotoBrowserPage();
     }
 
+    async function applyCurrentPreviewToMainScreen(notify = true) {
+      const currentBrowserPath = (Array.isArray(galleryImagePaths) && galleryImagePaths.length > 0)
+        ? galleryImagePaths[Math.min(galleryImagePaths.length - 1, Math.max(0, galleryCurrentPage - 1))]
+        : '';
+
+      if (currentBrowserPath) {
+        await applyCustomImageFromPath(currentBrowserPath, notify);
+        return;
+      }
+
+      if (inspectedImagePath) {
+        await applyCustomImageFromPath(inspectedImagePath, notify);
+        return;
+      }
+
+      if (inspectedImageDataUrl) {
+        customPreviewImagePath = '';
+        previewSourceMode = 'custom';
+        localStorage.setItem('neoforge_preview_mode', 'custom');
+        await persistAllSettings();
+        updatePreviewModeButtonsUI();
+        await setupOutputFolderWatcher();
+        applyDisplayedPreviewImage(inspectedImageDataUrl, inspectedImageFileName || 'preview.png', '');
+        renderPhotoBrowserPage();
+        if (notify) showToast(`已套用至主畫面：${inspectedImageFileName || 'preview.png'}`, 'success');
+        return;
+      }
+
+      const fallbackPath = lastKnownImagePath || customPreviewImagePath || '';
+      if (fallbackPath) {
+        await applyCustomImageFromPath(fallbackPath, notify);
+        return;
+      }
+
+      if (lastSavedImageDataUrl) {
+        previewSourceMode = 'custom';
+        localStorage.setItem('neoforge_preview_mode', 'custom');
+        await persistAllSettings();
+        updatePreviewModeButtonsUI();
+        await setupOutputFolderWatcher();
+        applyDisplayedPreviewImage(lastSavedImageDataUrl, lastSavedImageFileName || 'preview.png', '');
+        renderPhotoBrowserPage();
+        if (notify) showToast('已套用至主畫面', 'success');
+      } else {
+        showToast('目前沒有可套用的圖片', 'warning');
+      }
+    }
+
     async function applyCustomImageFromPath(imagePath, notify = true) {
-      if (!tauriInvoke || !imagePath) return;
+      if (!imagePath) return;
       try {
         let dataUrl = galleryThumbCache.get(imagePath);
-        if (!dataUrl) {
+        if (!dataUrl && tauriInvoke) {
           dataUrl = await tauriInvoke('read_image_base64', { imagePath });
-          if (!dataUrl || dataUrl.length < 128) return;
-          galleryThumbCache.set(imagePath, dataUrl);
+          if (dataUrl && dataUrl.length >= 128) {
+            galleryThumbCache.set(imagePath, dataUrl);
+          }
+        }
+        if (!dataUrl) {
+          if (notify) showToast('找不到該圖片的影像資料', 'warning');
+          return;
         }
         customPreviewImagePath = imagePath;
+        inspectedImagePath = imagePath;
+        inspectedImageDataUrl = dataUrl;
+        const fileName = imagePath.split(/[\\/]/).pop() || 'preview.png';
+        inspectedImageFileName = fileName;
         previewSourceMode = 'custom';
         localStorage.setItem('neoforge_custom_preview_path', imagePath);
         localStorage.setItem('neoforge_preview_mode', 'custom');
         await persistAllSettings();
 
-        const fileName = imagePath.split(/[\\/]/).pop();
         updatePreviewModeButtonsUI();
+        await setupOutputFolderWatcher();
         applyDisplayedPreviewImage(dataUrl, fileName, imagePath);
         renderPhotoBrowserPage();
-        if (notify) showToast(`已套用自選照片：${fileName}`, 'success');
+        if (notify) showToast(`已套用至主畫面：${fileName}`, 'success');
       } catch (err) {
-        if (notify) showToast(`載入自選圖片失敗：${err}`, 'warning');
-      }
-    }
-
-    async function pickCustomPreviewImage() {
-      if (!tauriInvoke) {
-        showToast('請在 Tauri 桌面環境中使用原生圖片選擇器', 'warning');
-        return;
-      }
-      try {
-        const picked = await tauriInvoke('pick_file_path', {
-          title: '選擇要顯示在主畫面的預覽圖片',
-          filter: '圖片檔案 (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp|所有檔案 (*.*)|*.*',
-          initialDir: mappedPaths.outputs_dir || mappedPaths.root_dir || ''
-        });
-        if (picked) {
-          await applyCustomImageFromPath(picked, true);
-        }
-      } catch (err) {
-        showToast(`開啟圖片選擇視窗失敗：${err}`, 'warning');
+        if (notify) showToast(`套用至主畫面失敗：${err}`, 'warning');
       }
     }
 
@@ -2520,7 +2443,7 @@
       const badge = document.getElementById('banner-watch-badge');
       if (previewSourceMode === 'custom') {
         try { await tauriInvoke('stop_output_watcher'); } catch (_) {}
-        if (badge) badge.textContent = '自選照片鎖定中';
+        if (badge) badge.textContent = '主畫面已套用鎖定';
         return;
       }
       if (!dynamicBannerEnabled || !mappedPaths.outputs_dir) {
@@ -2640,12 +2563,12 @@
       const p = pagePaths[0];
       const thumbUrl = galleryThumbCache.get(p) || '';
       const fname = p.split(/[\\/]/).pop() || '';
-      const isSelected = (previewSourceMode === 'custom' && customPreviewImagePath === p)
+      const isApplied = (previewSourceMode === 'custom' && customPreviewImagePath === p)
         || (previewSourceMode === 'auto' && lastKnownImagePath === p);
 
       grid.innerHTML = `
-        <button onclick="applyCustomImageFromPath('${escapeHtml(p).replace(/\\/g, '\\\\')}', true)" title="點擊套用至主畫面：${escapeHtml(fname)}" class="relative h-full w-full rounded-xl bg-black border overflow-hidden group transition flex items-center justify-center p-1.5 ${
-          isSelected ? 'border-emerald-400 ring-1 ring-emerald-400/60' : 'border-slate-800 hover:border-blue-500/70'
+        <button onclick="inspectImageInfoFromPath('${escapeHtml(p).replace(/\\/g, '\\\\')}')" title="點擊讀取生成資料：${escapeHtml(fname)}" class="relative h-full w-full rounded-xl bg-black border overflow-hidden group transition flex items-center justify-center p-1.5 ${
+          isApplied ? 'border-emerald-400 ring-1 ring-emerald-400/60' : 'border-slate-800 hover:border-blue-500/70'
         }">
           ${thumbUrl
             ? `<img src="${thumbUrl}" alt="${escapeHtml(fname)}" class="w-full h-full object-contain transition-transform duration-150" />`
@@ -2653,7 +2576,7 @@
           }
           <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] font-mono">
             <span class="text-slate-200 truncate">${escapeHtml(fname)}</span>
-            <span class="text-emerald-300 shrink-0">${isSelected ? '★ 目前套用中' : '點擊套用至主畫面'}</span>
+            <span class="text-emerald-300 shrink-0">${isApplied ? '★ 主畫面套用中 • 點擊讀取生成資料' : '點擊讀取生成資料'}</span>
           </div>
         </button>
       `;
@@ -2725,8 +2648,6 @@
       isRunning = false;
       isStarting = false;
       checkpointsSyncedOnce = false;
-      vaeConnected = false;
-      setVaeBadge('未連線', 'text-slate-400');
       infiniteLoopStopRequested = true;
       genMode = 'idle';
       updateGenerateButtonsUI();
@@ -2747,7 +2668,7 @@
       }
 
       const btn = document.getElementById('btn-launch-toggle');
-      btn.className = 'flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer';
+      btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer truncate';
       btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>一鍵啟動 WebUI</span>';
       lucide.createIcons();
     }
@@ -2771,9 +2692,8 @@
       }
 
       const btn = document.getElementById('btn-launch-toggle');
-      btn.className = 'flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1 cursor-pointer';
+      btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1 cursor-pointer truncate';
       btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>停止服務</span>';
-      updateGenerateButtonsUI();
       lucide.createIcons();
 
       if (!checkpointsSyncedOnce) {
@@ -2810,7 +2730,7 @@
         }
 
         const btn = document.getElementById('btn-launch-toggle');
-        btn.className = 'flex-1 min-w-0 h-full px-1 rounded-2xl text-[11px] whitespace-nowrap flex-col font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1 cursor-pointer';
+        btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1 cursor-pointer truncate';
         btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>中止啟動</span>';
         lucide.createIcons();
 
@@ -2856,7 +2776,7 @@
       }
     }
 
-    // ==================== 即時生成過程預覽 (/sdapi/v1/progress 標準安全輪詢) ====================
+    // ==================== 即時生成過程預覽 ====================
     function guessBase64ImageMime(b64) {
       if (!b64) return 'image/png';
       if (b64.startsWith('/9j/')) return 'image/jpeg';
@@ -3584,7 +3504,6 @@
     }
 
     const modelPreviewCache = new Map();
-
     let isScanningCivitai = false;
 
     async function reloadModelsAndPreviews(notify = false) {
@@ -3600,7 +3519,6 @@
       try {
         if (notify && tauriInvoke && mappedPaths.models_dir) {
           const scopeLabel = '全部模型目錄';
-
           showToast(`開始掃描「${scopeLabel}」SHA256 並向 Civitai 下載資訊與縮圖（詳細進度可於啟動控制台檢視）...`, 'info');
           appendConsoleLog(`[Civitai Helper] 觸發 Reload 掃描（範圍：${scopeLabel}）...`, 'text-cyan-300');
 
@@ -3731,16 +3649,13 @@
               : `<div class="absolute inset-0 flex items-center justify-center bg-[#0d111a]"><i data-lucide="box" class="w-10 h-10 text-slate-700"></i></div>`
             }
 
-            <!-- 由下至上對數曲線漸變毛玻璃遮罩（底部高不透明/強模糊，向上依對數曲線快速柔化淡出） -->
             <div class="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] backdrop-blur-[8px]" style="background: linear-gradient(to top, rgba(9,12,20,0.96) 0%, rgba(9,12,20,0.82) 18%, rgba(9,12,20,0.58) 38%, rgba(9,12,20,0.34) 60%, rgba(9,12,20,0.14) 80%, rgba(9,12,20,0.00) 100%); -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.88) 22%, rgba(0,0,0,0.64) 44%, rgba(0,0,0,0.36) 68%, rgba(0,0,0,0.12) 88%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.88) 22%, rgba(0,0,0,0.64) 44%, rgba(0,0,0,0.36) 68%, rgba(0,0,0,0.12) 88%, rgba(0,0,0,0) 100%);"></div>
 
-            <!-- 頂部標籤與大小 -->
             <div class="relative z-10 flex items-center justify-between gap-2 p-2.5 shrink-0">
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border shadow truncate ${badgeColors[m.tag_color] || badgeColors.blue}">${escapeHtml(m.model_type)}</span>
               <span class="text-[10px] font-mono text-slate-200 bg-black/55 backdrop-blur-md px-1.5 py-0.5 rounded shrink-0">${escapeHtml(m.size)}</span>
             </div>
 
-            <!-- 底部：顯示 .civitai.info 的 model name, baseModel, baseModelType + 複製語法按鈕 -->
             <div class="relative z-10 p-2.5 pt-1 flex flex-col gap-1.5 shrink-0">
               <div class="text-xs font-bold text-white truncate drop-shadow" title="${escapeHtml(m.display_name || m.name)}">${escapeHtml(m.display_name || m.name)}</div>
               ${(m.base_model || m.base_model_type) ? `
@@ -3988,7 +3903,7 @@
       }
     }
 
-    // ==================== 系統硬體資訊（CPU / RAM / GPU 詳細名稱） ====================
+    // ==================== 系統硬體資訊 ====================
     async function pollSystemMetrics() {
       if (!tauriInvoke || isFetchingMetrics) return;
       isFetchingMetrics = true;
@@ -4035,11 +3950,152 @@
           renderModelFolderSidebar();
           renderWildcardTree(false);
         } else if (currentTab === 'extensions') renderExtensions();
+        else if (currentTab === 'imginfo') renderPhotoBrowserPage();
       }, 120);
     });
 
+    // ==================== 讀取圖片生成資料 ====================
+    async function inflateBytes(bytes) {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
 
-    // ==================== 滾輪換頁支援（全域捕獲 + 精準容器命中） ====================
+    async function readPngText(bytes) {
+      const view = new DataView(bytes.buffer);
+      const latin1 = new TextDecoder('latin1');
+      const utf8 = new TextDecoder('utf-8');
+      const found = {};
+      let pos = 8;
+      while (pos + 12 <= bytes.length) {
+        const len = view.getUint32(pos);
+        const type = latin1.decode(bytes.subarray(pos + 4, pos + 8));
+        const data = bytes.subarray(pos + 8, pos + 8 + len);
+        if (type === 'tEXt' || type === 'zTXt' || type === 'iTXt') {
+          const zero = data.indexOf(0);
+          const key = latin1.decode(data.subarray(0, zero));
+          let value = data.subarray(zero + 1);
+          if (type === 'tEXt') {
+            try { found[key] = new TextDecoder('utf-8', { fatal: true }).decode(value); }
+            catch (_) { found[key] = latin1.decode(value); }
+          } else if (type === 'zTXt') {
+            found[key] = latin1.decode(await inflateBytes(value.subarray(1)));
+          } else {
+            const compressed = value[0] === 1;
+            let rest = value.subarray(2);
+            rest = rest.subarray(rest.indexOf(0) + 1);
+            rest = rest.subarray(rest.indexOf(0) + 1);
+            found[key] = utf8.decode(compressed ? await inflateBytes(rest) : rest);
+          }
+        }
+        pos += 12 + len;
+      }
+      return found;
+    }
+
+    function readExifComment(bytes) {
+      const marker = [0x55, 0x4E, 0x49, 0x43, 0x4F, 0x44, 0x45, 0x00];
+      const view = new DataView(bytes.buffer);
+      for (let i = 12; i + marker.length < bytes.length; i++) {
+        if (!marker.every((b, k) => bytes[i + k] === b)) continue;
+        const start = i + marker.length;
+        let length = 0;
+        for (let t = Math.max(0, i - 4096); t + 12 <= i; t++) {
+          if (view.getUint16(t) === 0x9286 && view.getUint16(t + 2) === 7) length = view.getUint32(t + 4) - 8;
+          else if (view.getUint16(t, true) === 0x9286 && view.getUint16(t + 2, true) === 7) length = view.getUint32(t + 4, true) - 8;
+        }
+        const end = length > 0 ? Math.min(bytes.length, start + length) : bytes.length;
+        const body = bytes.subarray(start, end - ((end - start) % 2));
+        const encoding = body[0] === 0 ? 'utf-16be' : 'utf-16le';
+        return new TextDecoder(encoding).decode(body).split('\u0000')[0].trim();
+      }
+      return '';
+    }
+
+    async function extractGenerationInfo(dataUrl) {
+      if (!dataUrl || !dataUrl.includes(',')) return '';
+      const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      if (bytes[0] === 0x89 && bytes[1] === 0x50) {
+        const chunks = await readPngText(bytes);
+        if (chunks.parameters) return chunks.parameters;
+        return Object.entries(chunks).map(([k, v]) => `${k}: ${v}`).join('\n\n');
+      }
+      return readExifComment(bytes);
+    }
+
+    function syncGenInfoPanel(fileName, infoText, statusLabel) {
+      const panelFn = document.getElementById('imginfo-panel-filename');
+      const panelStatus = document.getElementById('imginfo-panel-status');
+      const panelBox = document.getElementById('imginfo-panel-text');
+
+      if (panelFn) panelFn.textContent = fileName || '尚未選取圖片';
+      if (panelStatus) {
+        panelStatus.textContent = statusLabel;
+        panelStatus.className = infoText
+          ? 'text-[10px] font-mono text-emerald-400 shrink-0'
+          : 'text-[10px] font-mono text-amber-300 shrink-0';
+      }
+      if (panelBox) panelBox.value = infoText || '';
+    }
+
+    function copyGenInfoPanelText() {
+      const box = document.getElementById('imginfo-panel-text');
+      if (!box || !box.value) {
+        showToast('目前沒有可複製的生成資料', 'warning');
+        return;
+      }
+      copyText(box.value);
+    }
+
+    let imageInfoToken = 0;
+    async function refreshImageInfo() {
+      if (!inspectedImageDataUrl) return '';
+      const token = ++imageInfoToken;
+      let text = '';
+      try { text = await extractGenerationInfo(inspectedImageDataUrl); } catch (_) {}
+      if (token !== imageInfoToken) return '';
+      const statusText = text ? '已讀取生成資料' : '此圖片無內嵌生成資料';
+      syncGenInfoPanel(inspectedImageFileName, text, statusText);
+      return text;
+    }
+
+    async function inspectImageInfoFromPath(imagePath) {
+      if (!imagePath) return;
+      let dataUrl = galleryThumbCache.get(imagePath);
+      if (!dataUrl && tauriInvoke) {
+        try {
+          dataUrl = await tauriInvoke('read_image_base64', { imagePath });
+          if (dataUrl && dataUrl.length >= 128) {
+            galleryThumbCache.set(imagePath, dataUrl);
+          }
+        } catch (err) {
+          showToast(`讀取圖片失敗：${err}`, 'warning');
+          return;
+        }
+      }
+      if (!dataUrl) return;
+      const fileName = imagePath.split(/[\\/]/).pop() || '';
+      inspectedImagePath = imagePath;
+      inspectedImageDataUrl = dataUrl;
+      inspectedImageFileName = fileName;
+
+      const setPrevEl = document.getElementById('settings-image-preview');
+      const setPrevImgEl = document.getElementById('settings-image-preview-img');
+      const setEmptyEl = document.getElementById('settings-image-empty');
+      const setLabelEl = document.getElementById('settings-banner-file-label');
+      if (setPrevImgEl) {
+        setPrevImgEl.src = dataUrl;
+        setPrevImgEl.classList.remove('hidden');
+      }
+      if (setPrevEl) setPrevEl.style.backgroundImage = '';
+      if (setEmptyEl) setEmptyEl.classList.add('hidden');
+      if (setLabelEl) setLabelEl.textContent = fileName;
+
+      const text = await refreshImageInfo();
+      showToast(text ? `已讀取生成資料：${fileName}` : `${fileName} 無內嵌生成資料`, text ? 'success' : 'info');
+    }
+
+    // ==================== 滾輪換頁支援 ====================
     const WHEEL_PAGER_TARGETS = [
       { id: 'models-grid', fn: changeModelPage },
       { id: 'model-folder-sidebar', fn: changeFolderPage },
@@ -4185,9 +4241,6 @@
         }
       }
 
-      // 路徑與本機模型清單同步完成後，重新整理一次放大模型／採樣器下拉選單，
-      // 並主動嘗試向可能已在背景執行中的 WebUI 做一次完整刷新，
-      // 避免每次開啟啟動器都要手動按「重新整理模型清單」才會看到完整清單。
       populateHiresUpscalersFromLocal();
       populateSamplersFromLocal();
       refreshWebUiCheckpoints(false);

@@ -969,75 +969,45 @@ fn start_webui(
     Ok("WebUI 已成功在背景啟動".to_string())
 }
 
-// 共用：依設定檔中記錄的 webui-user.bat 所在目錄，掃描「整台機器」上的行程並強制終止所有相關的
-// python / cmd 行程。之所以不只靠「追蹤到的子行程」樹狀終止，是因為：
-//   1. 啟動器重開後，新的一次執行根本沒有追蹤到任何子行程（WebUiProcessState.child 會是 None），
-//      但背景可能仍殘留著上次啟動、尚未被關閉的 WebUI／Python 行程；
-//   2. 部分擴充套件或 WebUI 子行程啟動時可能脫離原本的行程樹（不會被 taskkill /T 一併砍掉）。
-// 用命令列字串比對 bat 所在目錄，可以不管行程是否還掛在原本的樹狀結構底下都抓得到。
-fn kill_webui_processes_by_config_dir(app: &AppHandle) -> bool {
-    let mut killed_any = false;
-
-    let bat_path = get_config_file_path(app)
-        .ok()
-        .and_then(|cfg_path| fs::read_to_string(&cfg_path).ok())
-        .and_then(|raw| serde_json::from_str::<LauncherConfig>(&raw).ok())
-        .map(|cfg| cfg.bat_path.trim().to_string())
-        .unwrap_or_default();
-
-    if bat_path.is_empty() {
-        return false;
-    }
-
-    let dir = match Path::new(&bat_path).parent() {
-        Some(d) => d,
-        None => return false,
-    };
-    let dir_str = dir.to_string_lossy().replace('\'', "''");
-    let ps_kill = format!(
-        r#"$targetDir = '{}'.ToLower(); Get-CimInstance Win32_Process | Where-Object {{ ($_.Name -eq 'python.exe' -or $_.Name -eq 'python3.exe' -or $_.Name -eq 'pythonw.exe' -or $_.Name -eq 'cmd.exe') -and ($_.CommandLine -and $_.CommandLine.ToLower().Contains($targetDir)) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"#,
-        dir_str
-    );
-
-    // 執行兩輪、中間短暫延遲：部分子行程（例如延遲啟動的擴充套件 worker）
-    // 可能在第一輪砍完後才完全冒出來，第二輪可以把漏網之魚一併清掉。
-    for attempt in 0..2 {
-        let out = Command::new("powershell")
-            .args(["-NoProfile", "-Command", &ps_kill])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output();
-        if let Ok(o) = out {
-            if o.status.success() {
-                killed_any = true;
-            }
-        }
-        if attempt == 0 {
-            thread::sleep(Duration::from_millis(400));
-        }
-    }
-
-    killed_any
-}
-
 // 9. 停止 WebUI 與所有衍生 Python 子行程
 #[tauri::command]
 fn stop_webui(app: AppHandle, state: State<'_, WebUiProcessState>) -> Result<String, String> {
+    let mut guard = state.child.lock().map_err(|e| e.to_string())?;
     let mut killed_any = false;
-    {
-        let mut guard = state.child.lock().map_err(|e| e.to_string())?;
-        if let Some(mut child) = guard.take() {
-            let pid = child.id();
-            let _ = Command::new("taskkill")
-                .args(["/F", "/T", "/PID", &pid.to_string()])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output();
-            let _ = child.kill();
-            killed_any = true;
-        }
+    if let Some(mut child) = guard.take() {
+        let pid = child.id();
+        let _ = Command::new("taskkill")
+            .args(["/F", "/T", "/PID", &pid.to_string()])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        let _ = child.kill();
+        killed_any = true;
     }
 
-    if kill_webui_processes_by_config_dir(&app) {
-        killed_any = true;
+    if let Ok(cfg_path) = get_config_file_path(&app) {
+        if let Ok(raw) = fs::read_to_string(&cfg_path) {
+            if let Ok(cfg) = serde_json::from_str::<LauncherConfig>(&raw) {
+                let bat = cfg.bat_path.trim();
+                if !bat.is_empty() {
+                    if let Some(dir) = Path::new(bat).parent() {
+                        let dir_str = dir.to_string_lossy().replace('\'', "''");
+                        let ps_kill = format!(
+                            r#"$targetDir = '{}'.ToLower(); Get-CimInstance Win32_Process | Where-Object {{ ($_.Name -eq 'python.exe' -or $_.Name -eq 'python3.exe' -or $_.Name -eq 'cmd.exe') -and ($_.CommandLine -and $_.CommandLine.ToLower().Contains($targetDir)) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"#,
+                            dir_str
+                        );
+                        let out = Command::new("powershell")
+                            .args(["-NoProfile", "-Command", &ps_kill])
+                            .creation_flags(CREATE_NO_WINDOW)
+                            .output();
+                        if let Ok(o) = out {
+                            if o.status.success() {
+                                killed_any = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if killed_any {
@@ -1711,6 +1681,359 @@ fn read_webui_ui_config(batPath: String) -> Result<String, String> {
         .map_err(|e| format!("讀取 ui-config.json 失敗: {}", e))
 }
 
+
+// 22. 掃描本機模型 SHA256 並向 Civitai API 下載缺失的 .civitai.info 與預覽圖（等同 Civitai Helper Scan Model）
+#[derive(Serialize, Clone)]
+pub struct CivitaiScanSummary {
+    pub scanned: usize,
+    pub updated: usize,
+    pub skipped: usize,
+    pub failed: usize,
+}
+
+fn sha256_file_hex(path: &Path) -> Result<String, String> {
+    // 內建純 Rust 串流式 SHA-256 實作（不需額外 Cargo 依賴，支援大型模型檔案低記憶體串流計算）
+    use std::io::Read;
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    ];
+
+    let mut file = fs::File::open(path).map_err(|e| format!("開啟模型檔案失敗: {}", e))?;
+    let mut total_bits: u64 = 0;
+    let mut rem = Vec::with_capacity(64);
+    let mut read_buf = vec![0u8; 1024 * 1024]; // 1MB 串流緩衝
+
+    let compress_block = |state: &mut [u32; 8], block: &[u8]| {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([block[i * 4], block[i * 4 + 1], block[i * 4 + 2], block[i * 4 + 3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = *state;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let temp1 = hh.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let temp2 = s0.wrapping_add(maj);
+
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(temp1);
+            d = c;
+            c = b;
+            b = a;
+            a = temp1.wrapping_add(temp2);
+        }
+        state[0] = state[0].wrapping_add(a);
+        state[1] = state[1].wrapping_add(b);
+        state[2] = state[2].wrapping_add(c);
+        state[3] = state[3].wrapping_add(d);
+        state[4] = state[4].wrapping_add(e);
+        state[5] = state[5].wrapping_add(f);
+        state[6] = state[6].wrapping_add(g);
+        state[7] = state[7].wrapping_add(hh);
+    };
+
+    loop {
+        let n = file.read(&mut read_buf).map_err(|e| format!("讀取模型串流失敗: {}", e))?;
+        if n == 0 {
+            break;
+        }
+        total_bits = total_bits.wrapping_add((n as u64) * 8);
+        let mut slice = &read_buf[..n];
+        if !rem.is_empty() {
+            let need = 64 - rem.len();
+            if slice.len() >= need {
+                rem.extend_from_slice(&slice[..need]);
+                compress_block(&mut h, &rem);
+                rem.clear();
+                slice = &slice[need..];
+            } else {
+                rem.extend_from_slice(slice);
+                continue;
+            }
+        }
+        while slice.len() >= 64 {
+            compress_block(&mut h, &slice[..64]);
+            slice = &slice[64..];
+        }
+        if !slice.is_empty() {
+            rem.extend_from_slice(slice);
+        }
+    }
+
+    rem.push(0x80);
+    while (rem.len() % 64) != 56 {
+        rem.push(0x00);
+    }
+    rem.extend_from_slice(&total_bits.to_be_bytes());
+    for chunk in rem.chunks_exact(64) {
+        compress_block(&mut h, chunk);
+    }
+
+    Ok(format!(
+        "{:08x}{:08x}{:08x}{:08x}{:08x}{:08x}{:08x}{:08x}",
+        h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]
+    ))
+}
+
+#[tauri::command]
+#[allow(non_snake_case)]
+async fn scan_civitai_models(
+    app: AppHandle,
+    modelsDir: String,
+    filterType: Option<String>,
+    subFolder: Option<String>,
+) -> Result<CivitaiScanSummary, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = Path::new(&modelsDir);
+        if !base.exists() {
+            return Err(format!("找不到模型目錄: {}", modelsDir));
+        }
+
+        let target_dir = match filterType.as_deref() {
+            Some(ft) if !ft.is_empty() && ft != "ALL" => {
+                let cat_dir = base.join(ft);
+                match subFolder.as_deref() {
+                    Some(sf) if !sf.is_empty() && sf != "ALL" && sf != "__ROOT__" => {
+                        cat_dir.join(sf.replace('/', "\\"))
+                    }
+                    _ => cat_dir,
+                }
+            }
+            _ => base.to_path_buf(),
+        };
+
+        let valid_exts = ["safetensors", "ckpt", "pt", "pth", "bin", "gguf"];
+        let img_exts = ["png", "jpg", "jpeg", "webp"];
+        let mut files: Vec<PathBuf> = Vec::new();
+
+        fn collect_model_files(dir: &Path, valid_exts: &[&str], out: &mut Vec<PathBuf>) {
+            if let Ok(entries) = fs::read_dir(dir) {
+                for entry in entries.flatten() {
+                    let p = entry.path();
+                    if p.is_dir() {
+                        collect_model_files(&p, valid_exts, out);
+                    } else if p.is_file() {
+                        if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
+                            if valid_exts.contains(&ext.to_lowercase().as_str()) {
+                                out.push(p);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        collect_model_files(&target_dir, &valid_exts, &mut files);
+        files.sort();
+
+        let total = files.len();
+        let _ = app.emit(
+            "webui-log",
+            format!("[Civitai Helper] 開始掃描模型資訊與縮圖，目標數量：{} 個檔案...", total),
+        );
+
+        let mut summary = CivitaiScanSummary {
+            scanned: 0,
+            updated: 0,
+            skipped: 0,
+            failed: 0,
+        };
+
+        for (idx, model_path) in files.iter().enumerate() {
+            let parent = model_path.parent().unwrap_or(base);
+            let stem = model_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("model");
+            let file_name = model_path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("model");
+
+            let info_path = parent.join(format!("{}.civitai.info", stem));
+            let has_info = info_path.exists();
+            let mut has_preview = false;
+            for ext in img_exts {
+                if parent.join(format!("{}.{}", stem, ext)).exists()
+                    || parent.join(format!("{}.preview.{}", stem, ext)).exists()
+                {
+                    has_preview = true;
+                    break;
+                }
+            }
+
+            if has_info && has_preview {
+                summary.skipped += 1;
+                continue;
+            }
+
+            summary.scanned += 1;
+            let _ = app.emit(
+                "webui-log",
+                format!(
+                    "[Civitai Helper] ({}/{}) 正在計算 SHA256：{}",
+                    idx + 1,
+                    total,
+                    file_name
+                ),
+            );
+
+            let hash = match sha256_file_hex(model_path) {
+                Ok(h) => h,
+                Err(e) => {
+                    summary.failed += 1;
+                    let _ = app.emit(
+                        "webui-log",
+                        format!("[Civitai Helper] 計算雜湊失敗 ({}): {}", file_name, e),
+                    );
+                    continue;
+                }
+            };
+
+            let _ = app.emit(
+                "webui-log",
+                format!(
+                    "[Civitai Helper] 查詢 Civitai API (SHA256: {}...) -> {}",
+                    &hash[..12],
+                    file_name
+                ),
+            );
+
+            // 透過 PowerShell TLS 1.2 呼叫 Civitai API 並下載首張預覽圖
+            let info_str = info_path.to_string_lossy().replace('\'', "''");
+            let parent_str = parent.to_string_lossy().replace('\'', "''");
+            let stem_str = stem.replace('\'', "''");
+            let ps_script = format!(
+                r#"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$headers = @{{ 'User-Agent' = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) SD-WebUI-Civitai-Helper' }}
+$url = 'https://civitai.com/api/v1/model-versions/by-hash/{}'
+try {{
+    $resp = Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec 25
+    if (-not $resp) {{ Write-Output 'NOT_FOUND'; exit 0 }}
+    $trained = ''
+    if ($resp.trainedWords) {{ $trained = ($resp.trainedWords -join ', ') }}
+    $resp | Add-Member -NotePropertyName 'activation text' -NotePropertyValue $trained -Force
+    $jsonOut = $resp | ConvertTo-Json -Depth 12
+    [System.IO.File]::WriteAllText('{}', $jsonOut, [System.Text.UTF8Encoding]::new($false))
+    $imgUrl = $null
+    if ($resp.images -and $resp.images.Count -gt 0) {{
+        foreach ($im in $resp.images) {{
+            if ($im.url -and ($im.type -eq 'image' -or $im.url -notmatch '\.(mp4|webm)(\?|$)')) {{
+                $imgUrl = $im.url
+                break
+            }}
+        }}
+        if (-not $imgUrl) {{ $imgUrl = $resp.images[0].url }}
+    }}
+    if ($imgUrl) {{
+        $ext = 'png'
+        if ($imgUrl -match '\.(jpg|jpeg|webp|png)(\?|$)') {{ $ext = $Matches[1].ToLower() }}
+        $outImg = Join-Path '{}' ('{}.preview.' + $ext)
+        Invoke-WebRequest -Uri $imgUrl -Headers $headers -OutFile $outImg -TimeoutSec 30
+        Write-Output ('OK|' + $outImg)
+    }} else {{
+        Write-Output 'OK_NO_IMG'
+    }}
+}} catch {{
+    $msg = $_.Exception.Message
+    if ($msg -match '404') {{ Write-Output 'NOT_FOUND' }} else {{ Write-Output ('ERR|' + $msg) }}
+}}
+"#,
+                hash, info_str, parent_str, stem_str
+            );
+
+            let out = Command::new("powershell")
+                .args(["-NoProfile", "-Command", &ps_script])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+
+            match out {
+                Ok(o) => {
+                    let stdout = String::from_utf8_lossy(&o.stdout).trim().to_string();
+                    if stdout.starts_with("OK|") {
+                        summary.updated += 1;
+                        let saved_img = stdout.trim_start_matches("OK|");
+                        let _ = app.emit(
+                            "webui-log",
+                            format!(
+                                "[Civitai Helper] 已下載中繼資料與縮圖：{} -> {}",
+                                file_name, saved_img
+                            ),
+                        );
+                    } else if stdout == "OK_NO_IMG" {
+                        summary.updated += 1;
+                        let _ = app.emit(
+                            "webui-log",
+                            format!(
+                                "[Civitai Helper] 已寫入 .civitai.info（Civitai 無預覽圖）：{}",
+                                file_name
+                            ),
+                        );
+                    } else if stdout == "NOT_FOUND" {
+                        summary.failed += 1;
+                        let _ = app.emit(
+                            "webui-log",
+                            format!(
+                                "[Civitai Helper] Civitai 找不到此雜湊值（可能是自融或私有模型）：{}",
+                                file_name
+                            ),
+                        );
+                    } else {
+                        summary.failed += 1;
+                        let _ = app.emit(
+                            "webui-log",
+                            format!("[Civitai Helper] 查詢異常 ({}): {}", file_name, stdout),
+                        );
+                    }
+                }
+                Err(e) => {
+                    summary.failed += 1;
+                    let _ = app.emit(
+                        "webui-log",
+                        format!("[Civitai Helper] 執行查詢程序失敗 ({}): {}", file_name, e),
+                    );
+                }
+            }
+
+            // 適度間隔避免觸發 Civitai API 連線限流
+            thread::sleep(Duration::from_millis(350));
+        }
+
+        let _ = app.emit(
+            "webui-log",
+            format!(
+                "[Civitai Helper] 掃描完成！更新 {} 個、略過 {} 個（已有資訊與縮圖）、未匹配/失敗 {} 個。",
+                summary.updated, summary.skipped, summary.failed
+            ),
+        );
+
+        Ok(summary)
+    })
+    .await
+    .map_err(|e| format!("Civitai 掃描執行失敗: {}", e))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1748,20 +2071,38 @@ pub fn run() {
             fetch_webui_progress,
             webui_api_request,
             apply_preset_to_webui_files,
-            read_webui_ui_config
+            read_webui_ui_config,
+            scan_civitai_models
         ])
         .on_window_event(|window, event| {
-            // 不論是使用者按下視窗的關閉鈕（CloseRequested），還是視窗已被系統銷毀
-            // （Destroyed，例如被工作管理員直接關閉主行程前的收尾），都強制跑一次完整的
-            // WebUI／Python 行程清理，確保「直接關閉啟動器」一定會一併終止背景服務，
-            // 不會留下孤兒行程導致下次重開啟動器後按「停止服務」卻停不掉。
             if matches!(event, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
                 let app_handle = window.app_handle().clone();
                 let state = window.state::<WebUiProcessState>();
                 let _ = stop_webui(app_handle, state);
-
                 let watcher_state = window.state::<OutputWatcherState>();
                 let _ = stop_output_watcher(watcher_state);
+
+                let app = window.app_handle();
+                if let Ok(cfg_path) = get_config_file_path(&app) {
+                    if let Ok(raw) = fs::read_to_string(&cfg_path) {
+                        if let Ok(cfg) = serde_json::from_str::<LauncherConfig>(&raw) {
+                            let bat = cfg.bat_path.trim();
+                            if !bat.is_empty() {
+                                if let Some(dir) = Path::new(bat).parent() {
+                                    let dir_str = dir.to_string_lossy().replace('\'', "''");
+                                    let ps_kill = format!(
+                                        r#"$targetDir = '{}'.ToLower(); Get-CimInstance Win32_Process | Where-Object {{ ($_.Name -eq 'python.exe' -or $_.Name -eq 'python3.exe' -or $_.Name -eq 'cmd.exe') -and ($_.CommandLine -and $_.CommandLine.ToLower().Contains($targetDir)) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"#,
+                                        dir_str
+                                    );
+                                    let _ = Command::new("powershell")
+                                        .args(["-NoProfile", "-Command", &ps_kill])
+                                        .creation_flags(CREATE_NO_WINDOW)
+                                        .output();
+                                }
+                            }
+                        }
+                    }
+                }
             }
         })
         .run(tauri::generate_context!())

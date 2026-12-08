@@ -3404,16 +3404,50 @@
 
     const modelPreviewCache = new Map();
 
+    let isScanningCivitai = false;
+
     async function reloadModelsAndPreviews(notify = false) {
+      if (isScanningCivitai) {
+        if (notify) showToast('Civitai 模型掃描正在進行中，可切換至「啟動控制台」查看即時日誌', 'info');
+        return;
+      }
       const icon = document.getElementById('model-reload-icon');
       if (icon) icon.classList.add('animate-spin');
       modelPreviewCache.clear();
+      isScanningCivitai = true;
+
       try {
-        if (notify) showToast('正在重新掃描本機模型、.civitai.info 與預覽圖...', 'info');
+        if (notify && tauriInvoke && mappedPaths.models_dir) {
+          const scopeLabel = currentModelFilter === 'ALL'
+            ? '全部模型目錄'
+            : (currentModelSubFilter && currentModelSubFilter !== 'ALL' && currentModelSubFilter !== '__ROOT__'
+                ? `${currentModelFilter}/${currentModelSubFilter}`
+                : currentModelFilter);
+
+          showToast(`開始掃描「${scopeLabel}」SHA256 並向 Civitai 下載資訊與縮圖（詳細進度可於啟動控制台檢視）...`, 'info');
+          appendConsoleLog(`[Civitai Helper] 觸發 Reload 掃描（範圍：${scopeLabel}）...`, 'text-cyan-300');
+
+          try {
+            const summary = await tauriInvoke('scan_civitai_models', {
+              modelsDir: mappedPaths.models_dir,
+              filterType: currentModelFilter,
+              subFolder: currentModelSubFilter
+            });
+            if (summary) {
+              showToast(
+                `Civitai 掃描完成：新增/更新 ${summary.updated} 個、已有跳過 ${summary.skipped} 個、未匹配 ${summary.failed} 個`,
+                summary.updated > 0 ? 'success' : 'info'
+              );
+            }
+          } catch (scanErr) {
+            appendConsoleLog(`[Civitai Helper] 掃描發生錯誤：${scanErr}`, 'text-rose-400');
+            showToast(`Civitai 掃描發生錯誤：${scanErr}`, 'warning');
+          }
+        }
+
         await scanRealModelsFromDisk();
         populateCheckpointsFromLocal();
 
-        let webuiSynced = false;
         if (tauriInvoke) {
           const refreshEndpoints = [
             '/sdapi/v1/refresh-checkpoints',
@@ -3431,21 +3465,14 @@
               })
             )
           );
-          webuiSynced = results.some(r => r.status === 'fulfilled');
-          if (webuiSynced) {
+          if (results.some(r => r.status === 'fulfilled')) {
             await refreshWebUiCheckpoints(false);
           }
-        }
-
-        if (notify) {
-          const syncNote = webuiSynced
-            ? '，並已同步刷新 WebUI Checkpoints / LoRA / VAE 快取'
-            : '（本機 .civitai.info 與預覽圖已更新）';
-          showToast(`Reload 完成：共 ${localModelsList.length} 個模型${syncNote}`, 'success');
         }
       } catch (err) {
         if (notify) showToast(`重新掃描失敗：${err}`, 'warning');
       } finally {
+        isScanningCivitai = false;
         if (icon) icon.classList.remove('animate-spin');
       }
     }

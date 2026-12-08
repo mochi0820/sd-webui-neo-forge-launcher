@@ -1,0 +1,3747 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SD WebUI Neo Forge Launcher</title>
+  <script src="./vendor/tailwindcss.js"></script>
+  <script src="./vendor/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Microsoft JhengHei"', '"Segoe UI"', 'sans-serif'],
+            mono: ['"Cascadia Code"', '"Consolas"', 'monospace'],
+          },
+          colors: {
+            bgBase: '#0b0d13',
+            bgPanel: '#10131c',
+            bgCard: '#161a26',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --accent-primary: #e27dfd;
+      --accent-mid: #8ea1dc;
+      --accent-secondary: #39c5bb;
+      --accent-glow: rgba(226, 125, 253, 0.28);
+      --accent-border: rgba(226, 125, 253, 0.55);
+      --accent-mid-border: rgba(142, 161, 220, 0.55);
+      --accent-secondary-border: rgba(57, 197, 187, 0.55);
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0b0d13;
+      color: #e2e8f0;
+      user-select: none;
+    }
+
+    .accent-bg { background-color: var(--accent-primary); }
+    .accent-text { color: var(--accent-primary); }
+    .accent-border { border-color: var(--accent-border); }
+    .accent-shadow { box-shadow: 0 0 18px var(--accent-glow); }
+    .accent-gradient {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    }
+
+    .glass-card {
+      background: #141824;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+    .glass-card:hover {
+      border-color: var(--accent-border);
+    }
+
+    .nav-item.active {
+      background: linear-gradient(90deg, var(--accent-glow) 0%, rgba(255, 255, 255, 0.02) 100%);
+      border-left: 3px solid var(--accent-primary);
+      color: #ffffff;
+    }
+
+    .pager-btn {
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #1c2233;
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.15s ease;
+    }
+    .pager-btn:hover:not(:disabled) {
+      background: #283148;
+      color: #ffffff;
+    }
+    .pager-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .console-scroll-box > div {
+      margin-bottom: 2px;
+    }
+    .console-scroll-box > div:last-child {
+      margin-bottom: 0;
+    }
+    .console-scroll-box, .thin-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    }
+    .console-scroll-box::-webkit-scrollbar, .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .console-scroll-box::-webkit-scrollbar-track, .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .console-scroll-box::-webkit-scrollbar-thumb, .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 3px;
+    }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex bg-bgBase">
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full"></div>
+
+  <!-- 左側選單與狀態區 -->
+  <aside class="w-52 bg-bgPanel border-r border-slate-800/90 flex flex-col justify-between shrink-0 p-3">
+    <div class="space-y-1.5">
+      <div class="px-2.5 py-2 mb-2 flex items-center gap-2.5 border-b border-slate-800/80">
+        <span class="w-3 h-3 rounded-full accent-gradient inline-block accent-shadow shrink-0"></span>
+        <span class="text-xs font-bold tracking-wider text-white truncate">NEO FORGE</span>
+        <span class="ml-auto text-[10px] font-mono text-slate-500">v2.0.0</span>
+      </div>
+
+      <button onclick="switchTab('launch')" id="nav-launch" class="nav-item active w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+        <i data-lucide="rocket" class="w-4 h-4 shrink-0 accent-text"></i>
+        <span>啟動控制台</span>
+      </button>
+
+      <button onclick="switchTab('profiles')" id="nav-profiles" class="nav-item w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4 shrink-0"></i>
+        <span>預設集與參數</span>
+      </button>
+
+      <button onclick="switchTab('models')" id="nav-models" class="nav-item w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+        <i data-lucide="box" class="w-4 h-4 shrink-0"></i>
+        <span>模型與 Wildcards</span>
+      </button>
+
+      <button onclick="switchTab('extensions')" id="nav-extensions" class="nav-item w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+        <i data-lucide="puzzle" class="w-4 h-4 shrink-0"></i>
+        <span>擴充套件管理</span>
+      </button>
+
+      <button onclick="switchTab('settings')" id="nav-settings" class="nav-item w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+        <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+        <span>系統設定</span>
+      </button>
+    </div>
+
+    <!-- 左下整合資訊與運行狀態 -->
+    <div class="px-2.5 pb-1.5 flex flex-col gap-3">
+      <div class="space-y-1.5 text-[11px]">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">核心分支</span>
+          <span class="font-mono text-emerald-400 font-semibold">Forge-Neo</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">Python 資訊</span>
+          <span id="sidebar-python-ver" class="font-mono text-slate-200 font-semibold">偵測中...</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 pt-1 min-w-0">
+        <span id="status-dot" class="w-3 h-3 rounded-full bg-slate-500 shrink-0"></span>
+        <div class="min-w-0">
+          <div id="status-text" class="text-xs font-bold text-slate-200 leading-snug truncate">狀態：未啟動</div>
+          <div id="status-subtext" class="text-[11px] text-slate-400 font-mono leading-snug mt-0.5 truncate">Port: 7860 (Idle)</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右側主容器 -->
+  <div class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+
+    <!-- 右側主工作區 -->
+    <main class="flex-1 min-w-0 min-h-0 overflow-hidden p-3 flex flex-col">
+
+      <!-- ==================== 1. 啟動控制台 (Launch - 三欄整合版) ==================== -->
+      <section id="tab-launch" class="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
+
+        <!-- 左＋中區（9 欄） -->
+        <div class="col-span-9 min-h-0 flex flex-col gap-3 overflow-hidden">
+
+          <!-- 上半部主雙欄（5:4 比例） -->
+          <div class="flex-1 min-h-0 grid grid-cols-9 gap-3 overflow-hidden">
+
+            <!-- 第 1 欄（5 欄）：頂部橫幅 + 最新圖片預覽 + 啟動命令列參數 -->
+            <div class="col-span-5 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+              <!-- 頂部橫幅 -->
+              <div class="rounded-2xl border border-slate-700/60 px-3 py-2 bg-gradient-to-r from-[#131b31] via-[#172038] to-[#1c1a36] flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="w-7 h-7 rounded-lg accent-gradient flex items-center justify-center text-white shrink-0 accent-shadow">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  </div>
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <h1 class="text-xs font-bold text-white tracking-tight truncate">SD WebUI Neo Forge Launcher</h1>
+                    <span id="banner-active-preset" class="text-[10px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono truncate max-w-[130px]">預設集：尚未載入</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span id="banner-watch-badge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono hidden xl:inline-block">事件監看中</span>
+                  <button onclick="pollLatestOutputImage(true)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] text-slate-200 flex items-center gap-1 transition">
+                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> 刷新
+                  </button>
+                </div>
+              </div>
+
+              <!-- 最新圖片預覽 -->
+              <div class="glass-card rounded-2xl flex-1 min-h-0 relative overflow-hidden bg-black group flex items-center justify-center p-2">
+                <div class="relative h-full max-w-full aspect-square bg-black flex items-center justify-center overflow-hidden">
+                  <div id="latest-image-preview" class="w-full h-full bg-contain bg-center bg-no-repeat transition-all duration-300"></div>
+                  <div id="latest-image-empty" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 gap-2 pointer-events-none">
+                    <i data-lucide="image" class="w-8 h-8 opacity-45"></i>
+                    <span class="text-xs">最新圖片預覽</span>
+                    <span class="text-[10px] font-mono text-slate-600">尚未掃描到輸出圖片</span>
+                  </div>
+                </div>
+
+                <div class="absolute inset-x-0 top-0 px-3 py-1.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between gap-2 z-10 pointer-events-none">
+                  <span id="preview-title-label" class="text-xs font-bold text-white drop-shadow">最新圖片預覽</span>
+                  <span id="latest-image-filename" class="text-[10px] font-mono text-emerald-300 truncate max-w-[65%] drop-shadow">尚未偵測最新圖片</span>
+                </div>
+
+                <button onclick="openMappedFolder('outputs')" class="absolute bottom-2.5 right-2.5 z-10 px-2.5 py-1 rounded-lg bg-black/75 hover:bg-black/90 text-[11px] text-slate-200 border border-white/15 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition">
+                  <i data-lucide="folder-open" class="w-3.5 h-3.5 text-emerald-400"></i> 開啟圖庫
+                </button>
+              </div>
+
+              <!-- 啟動命令列參數 -->
+              <div class="glass-card rounded-2xl p-2.5 flex flex-col justify-between gap-1.5 h-[172px] shrink-0 overflow-hidden">
+                <div class="flex items-center justify-between gap-2 shrink-0">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <i data-lucide="sliders" class="w-3.5 h-3.5 accent-text shrink-0"></i>
+                    <span class="text-xs font-bold text-slate-200 truncate">啟動命令列參數 (點擊即時增減)</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button onclick="loadRealCommandlineArgs(true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-700">重讀 bat</button>
+                    <button onclick="saveCurrentProfile()" class="px-2 py-0.5 rounded text-[10px] font-semibold text-white accent-gradient hover:opacity-90">💾 寫入 bat</button>
+                  </div>
+                </div>
+
+                <input id="launch-args-input" type="text" oninput="syncCliArgsFrom('launch')" class="w-full bg-[#090c13] border border-slate-700/90 rounded-lg px-2.5 py-1 text-[11px] font-mono text-emerald-300 focus:outline-none focus:border-blue-500 shrink-0" />
+
+                <div id="launch-cli-arg-pills" class="flex-1 min-h-0 flex flex-wrap content-start gap-1 overflow-hidden"></div>
+              </div>
+            </div>
+
+            <!-- 第 2 欄（4 欄）：文件夾快捷 + 即時採樣預覽 + 內嵌控制台 -->
+            <div class="col-span-4 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+              <!-- 文件夾快捷 -->
+              <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0">
+                <div class="flex items-center justify-between px-0.5">
+                  <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                    <i data-lucide="folder-open" class="w-3.5 h-3.5 accent-text"></i>
+                    文件夾快捷
+                  </span>
+                  <span id="banner-root-dir" class="text-[10px] text-slate-500 font-mono truncate max-w-[130px]">點擊直開目錄</span>
+                </div>
+                <div class="grid grid-cols-6 gap-1">
+                  <button onclick="openSubModelFolder('Stable-diffusion')" title="models\Stable-diffusion" class="aspect-square rounded-xl bg-[#0e121d] hover:bg-slate-800/90 border border-slate-800 hover:border-blue-500/60 p-1 flex flex-col items-center justify-between transition group overflow-hidden">
+                    <div class="w-full flex-1 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center group-hover:scale-105 transition">
+                      <i data-lucide="layers" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-100 truncate w-full text-center mt-0.5 leading-none">Model</span>
+                  </button>
+
+                  <button onclick="openSubModelFolder('Lora')" title="models\Lora" class="aspect-square rounded-xl bg-[#0e121d] hover:bg-slate-800/90 border border-slate-800 hover:border-purple-500/60 p-1 flex flex-col items-center justify-between transition group overflow-hidden">
+                    <div class="w-full flex-1 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center group-hover:scale-105 transition">
+                      <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-100 truncate w-full text-center mt-0.5 leading-none">LoRA</span>
+                  </button>
+
+                  <button onclick="openMappedFolder('wildcards')" title="Wildcards 詞庫" class="aspect-square rounded-xl bg-[#0e121d] hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/60 p-1 flex flex-col items-center justify-between transition group overflow-hidden">
+                    <div class="w-full flex-1 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center group-hover:scale-105 transition">
+                      <i data-lucide="file-text" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-100 truncate w-full text-center mt-0.5 leading-none">詞庫</span>
+                  </button>
+
+                  <button onclick="openMappedFolder('outputs')" title="輸出圖庫" class="aspect-square rounded-xl bg-[#0e121d] hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/60 p-1 flex flex-col items-center justify-between transition group overflow-hidden">
+                    <div class="w-full flex-1 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center group-hover:scale-105 transition">
+                      <i data-lucide="image" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-100 truncate w-full text-center mt-0.5 leading-none">圖庫</span>
+                  </button>
+
+                  <button onclick="openSubModelFolder('VAE')" title="models\VAE" class="aspect-square rounded-xl bg-[#0e121d] hover:bg-slate-800/90 border border-slate-800 hover:border-cyan-500/60 p-1 flex flex-col items-center justify-between transition group overflow-hidden">
+                    <div class="w-full flex-1 rounded-lg bg-cyan-500/15 text-cyan-400 flex items-center justify-center group-hover:scale-105 transition">
+                      <i data-lucide="palette" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-100 truncate w-full text-center mt-0.5 leading-none">VAE</span>
+                  </button>
+
+                  <button onclick="openRootSubFolder('embeddings')" title="embeddings" class="aspect-square rounded-xl bg-[#0e121d] hover:bg-slate-800/90 border border-slate-800 hover:border-rose-500/60 p-1 flex flex-col items-center justify-between transition group overflow-hidden">
+                    <div class="w-full flex-1 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center group-hover:scale-105 transition">
+                      <i data-lucide="cpu" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-100 truncate w-full text-center mt-0.5 leading-none">Embed</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 即時採樣預覽 -->
+              <div class="glass-card rounded-2xl flex-1 min-h-0 relative overflow-hidden bg-black flex items-center justify-center p-2">
+                <div class="relative h-full max-w-full aspect-square bg-black flex items-center justify-center overflow-hidden">
+                  <div id="live-preview-image" class="w-full h-full bg-contain bg-center bg-no-repeat"></div>
+                  <div id="live-preview-empty" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 gap-1.5 pointer-events-none px-4 text-center">
+                    <i data-lucide="scan" class="w-7 h-7 opacity-40"></i>
+                    <span class="text-xs font-medium text-slate-400">即時採樣預覽</span>
+                    <span class="text-[10px] font-mono text-slate-600">WebP / RGB</span>
+                  </div>
+                </div>
+
+                <div class="absolute inset-x-0 top-0 px-3 py-1.5 bg-gradient-to-b from-black/85 via-black/45 to-transparent flex items-center justify-between gap-2 z-10 pointer-events-none">
+                  <span id="live-preview-title" class="text-xs font-bold text-white flex items-center gap-1.5 drop-shadow">
+                    <span class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
+                    <span>即時採樣預覽</span>
+                  </span>
+                  <span id="live-preview-status" class="text-[10px] font-mono text-slate-400 truncate max-w-[55%]">待機中</span>
+                </div>
+
+                <div id="live-gen-overlay" class="hidden absolute inset-x-0 bottom-0 z-20 px-3 py-2 bg-black/85 border-t border-white/10">
+                  <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+                    <div class="flex items-center gap-1.5">
+                      <span id="live-gen-percent" class="text-amber-300 font-bold">生成中 0%</span>
+                      <span id="live-gen-step" class="text-slate-300">Step 0 / 0</span>
+                    </div>
+                    <span id="live-gen-eta" class="text-slate-400">ETA --s</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="live-gen-bar" class="h-full accent-gradient transition-all duration-200" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 內嵌控制台 -->
+              <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 h-[172px] shrink-0 overflow-hidden">
+                <div class="flex items-center justify-between shrink-0">
+                  <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5 accent-text"></i>
+                    內嵌控制台
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">NO-CMD</span>
+                    <button onclick="clearLogs()" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">清除</button>
+                  </div>
+                </div>
+                <div id="console-output" class="console-scroll-box flex-1 min-h-0 bg-[#07090e] border border-slate-800/90 rounded-xl p-2 font-mono text-[10.5px] leading-snug overflow-y-auto overflow-x-hidden select-text">
+                  <div class="text-slate-500 truncate">[Tauri Core] 啟動器已就緒，外部系統 CMD 小黑視窗已完全隱藏...</div>
+                  <div class="text-blue-400/90 truncate">[Ready] 請點擊右下角「一鍵啟動 WebUI」開始執行。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 下半部：CPU, RAM, GPU 橫向狀態列（雙行自動換行，隨雙色主題動態變色） -->
+          <div class="h-[88px] bg-[#090b10] border rounded-2xl px-3 grid grid-cols-3 divide-x divide-slate-800/90 items-center shrink-0 transition-colors duration-300" style="border-color: var(--accent-border); box-shadow: inset 0 0 20px var(--accent-glow);">
+            <!-- CPU -->
+            <div class="flex items-stretch gap-2 pr-3 pl-1 h-[66px] min-w-0">
+              <div class="flex-1 flex flex-col justify-between min-w-0">
+                <div id="cpu-name-label" class="text-[15px] font-bold text-slate-100 leading-tight break-words line-clamp-2 w-full">CPU 偵測中...</div>
+                <div class="flex items-center gap-2 w-full">
+                  <div class="flex-1 h-2 bg-slate-800/90 rounded-full overflow-hidden">
+                    <div id="cpu-bar" class="h-full transition-all duration-500 rounded-full" style="width: 0%; background-color: var(--accent-primary);"></div>
+                  </div>
+                  <span id="cpu-speed-text" class="font-mono text-[11px] font-bold leading-none shrink-0" style="color: var(--accent-primary);">0.00 GHz</span>
+                </div>
+              </div>
+              <div class="h-full aspect-square rounded-xl bg-[#090c13] border flex items-center justify-center shrink-0" style="border-color: var(--accent-border);">
+                <span id="cpu-text" class="font-mono text-base font-bold leading-none" style="color: var(--accent-primary);">0%</span>
+              </div>
+            </div>
+
+            <!-- RAM -->
+            <div class="flex items-stretch gap-2 px-3 h-[66px] min-w-0">
+              <div class="flex-1 flex flex-col justify-between min-w-0">
+                <div id="ram-name-label" class="text-[15px] font-bold text-slate-100 leading-tight break-words line-clamp-2 w-full">RAM 偵測中...</div>
+                <div class="flex items-center gap-2 w-full">
+                  <div class="flex-1 h-2 bg-slate-800/90 rounded-full overflow-hidden">
+                    <div id="ram-bar" class="h-full transition-all duration-500 rounded-full" style="width: 0%; background-color: var(--accent-mid);"></div>
+                  </div>
+                  <span id="ram-text" class="font-mono text-[11px] font-bold leading-none shrink-0" style="color: var(--accent-mid);">0.0/0.0G</span>
+                </div>
+              </div>
+              <div class="h-full aspect-square rounded-xl bg-[#090c13] border flex items-center justify-center shrink-0" style="border-color: var(--accent-mid-border);">
+                <span id="ram-percent-text" class="font-mono text-base font-bold leading-none" style="color: var(--accent-mid);">0%</span>
+              </div>
+            </div>
+
+            <!-- GPU -->
+            <div class="flex items-stretch gap-2 pl-3 pr-1 h-[66px] min-w-0">
+              <div class="flex-1 flex flex-col justify-between min-w-0">
+                <div id="gpu-name-label" class="text-[15px] font-bold text-slate-100 leading-tight break-words line-clamp-2 w-full">GPU 偵測中...</div>
+                <div class="flex items-center gap-2 w-full">
+                  <div class="flex-1 h-2 bg-slate-800/90 rounded-full overflow-hidden">
+                    <div id="gpu-bar" class="h-full transition-all duration-500 rounded-full" style="width: 0%; background-color: var(--accent-secondary);"></div>
+                  </div>
+                  <span id="vram-text" class="font-mono text-[11px] font-bold leading-none shrink-0" style="color: var(--accent-secondary);">0.0/0.0G</span>
+                </div>
+              </div>
+              <div class="h-full aspect-square rounded-xl bg-[#090c13] border flex items-center justify-center shrink-0" style="border-color: var(--accent-secondary-border);">
+                <span id="gpu-percent-text" class="font-mono text-base font-bold leading-none" style="color: var(--accent-secondary);">0%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== 右側直欄（3 欄）：直接生圖控制與啟動按鈕 ==================== -->
+        <div class="col-span-3 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+
+          <!-- 1. 選取權重存檔點與重新整理模型按鈕（依資料夾與字母順序排列） -->
+          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="box" class="w-3.5 h-3.5 accent-text"></i>
+                權重存檔點 (Checkpoint)
+              </span>
+              <span id="ckpt-sync-badge" class="text-[10px] font-mono text-slate-400">未連線</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <select id="gen-checkpoint-select" onchange="onSelectCheckpoint(this.value)" class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-blue-500 truncate">
+                <option value="">請先啟動 WebUI 或刷新...</option>
+              </select>
+              <button onclick="refreshWebUiCheckpoints(true)" title="重新整理模型清單" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0 transition">
+                <i data-lucide="refresh-cw" id="ckpt-refresh-icon" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. 正向提示詞（自動載入 ui-config.json 內的 txt2img 提示詞） -->
+          <div class="glass-card rounded-2xl p-2.5 flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+            <div class="flex items-center justify-between shrink-0">
+              <span class="text-[11px] font-bold text-emerald-300 flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-3 h-3"></i> 正向提示詞 (Prompt)
+              </span>
+              <div class="flex items-center gap-2">
+                <button onclick="loadPromptsFromUiConfig(true)" title="從 ui-config.json 載入" class="text-[10px] text-slate-400 hover:text-emerald-300">載入預設</button>
+                <button onclick="document.getElementById('gen-positive-prompt').value=''; saveGenFormState();" class="text-[10px] text-slate-500 hover:text-slate-300">清空</button>
+              </div>
+            </div>
+            <textarea id="gen-positive-prompt" oninput="saveGenFormState()" placeholder="輸入正向提示詞，例如：masterpiece, best quality, 1girl, solo..." class="thin-scroll flex-1 min-h-0 w-full bg-[#090c13] border border-slate-800 focus:border-emerald-500/60 rounded-xl p-2 text-xs font-mono text-slate-100 leading-relaxed focus:outline-none resize-none select-text"></textarea>
+          </div>
+
+          <!-- 3. 反向提示詞（自動載入 ui-config.json 內的 txt2img 反向提示詞） -->
+          <div class="glass-card rounded-2xl p-2.5 flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+            <div class="flex items-center justify-between shrink-0">
+              <span class="text-[11px] font-bold text-rose-300 flex items-center gap-1">
+                <i data-lucide="minus-circle" class="w-3 h-3"></i> 反向提示詞 (Negative)
+              </span>
+              <button onclick="document.getElementById('gen-negative-prompt').value=''; saveGenFormState();" class="text-[10px] text-slate-500 hover:text-slate-300">清空</button>
+            </div>
+            <textarea id="gen-negative-prompt" oninput="saveGenFormState()" placeholder="輸入反向提示詞，例如：lowres, bad anatomy, bad hands, worst quality..." class="thin-scroll flex-1 min-h-0 w-full bg-[#090c13] border border-slate-800 focus:border-rose-500/60 rounded-xl p-2 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none resize-none select-text"></textarea>
+          </div>
+
+          <!-- 4. 待機時顯示「普通生成 / 無限生成」，開始後兩格同步切換為「停止生成 / 跳過當前」 -->
+          <div class="grid grid-cols-2 gap-2 shrink-0">
+            <button id="btn-gen-left" onclick="handleLeftGenButtonClick()" class="py-2.5 px-2 rounded-xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>普通生成</span>
+            </button>
+            <button id="btn-gen-right" onclick="handleRightGenButtonClick()" class="py-2.5 px-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/45 transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="infinity" class="w-3.5 h-3.5"></i>
+              <span>無限生成</span>
+            </button>
+          </div>
+
+          <!-- 5. 生成大小（寬 & 長）、批次數量、每批數量 -->
+          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-2 shrink-0">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
+                <span class="text-[11px] text-slate-400 shrink-0">寬度</span>
+                <input id="gen-width" type="number" value="832" step="64" min="64" max="4096" onchange="saveGenFormState()" class="w-16 bg-transparent text-right text-xs font-mono font-bold text-slate-100 focus:outline-none" />
+              </div>
+              <div class="bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
+                <span class="text-[11px] text-slate-400 shrink-0">高度</span>
+                <input id="gen-height" type="number" value="1216" step="64" min="64" max="4096" onchange="saveGenFormState()" class="w-16 bg-transparent text-right text-xs font-mono font-bold text-slate-100 focus:outline-none" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
+                <span class="text-[11px] text-slate-400 shrink-0">批次數量</span>
+                <input id="gen-n-iter" type="number" value="1" min="1" max="100" onchange="saveGenFormState()" class="w-12 bg-transparent text-right text-xs font-mono font-bold text-blue-300 focus:outline-none" />
+              </div>
+              <div class="bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
+                <span class="text-[11px] text-slate-400 shrink-0">每批數量</span>
+                <input id="gen-batch-size" type="number" value="1" min="1" max="16" onchange="saveGenFormState()" class="w-12 bg-transparent text-right text-xs font-mono font-bold text-blue-300 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. 高解析度修復 -->
+          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-2 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <label class="flex items-center gap-1.5 text-xs font-bold text-slate-200 cursor-pointer">
+                <input id="gen-enable-hr" type="checkbox" onchange="toggleHiresInputs(this.checked); saveGenFormState();" class="w-3.5 h-3.5 rounded accent-blue-500">
+                <span>高解析度修復</span>
+              </label>
+              <select id="gen-hr-upscaler" onchange="saveGenFormState()" class="w-36 bg-[#0b0e16] border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] font-mono text-slate-200 focus:outline-none truncate">
+                <option value="Latent">Latent</option>
+                <option value="R-ESRGAN 4x+">R-ESRGAN 4x+</option>
+                <option value="R-ESRGAN 4x+ Anime6B">R-ESRGAN 4x+ Anime6B</option>
+                <option value="Lanczos">Lanczos</option>
+              </select>
+            </div>
+
+            <div id="hires-controls-wrap" class="space-y-1.5 opacity-60 transition-opacity">
+              <!-- 高解析步數 -->
+              <div class="flex items-center gap-2 text-[11px]">
+                <span class="w-16 text-slate-400 shrink-0">高解析步數</span>
+                <input id="gen-hr-steps-range" type="range" min="0" max="60" step="1" value="15" oninput="syncHrField('steps', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-steps" type="number" min="0" max="150" step="1" value="15" oninput="syncHrField('steps', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
+              </div>
+
+              <!-- 放大至 n 倍率 -->
+              <div class="flex items-center gap-2 text-[11px]">
+                <span class="w-16 text-slate-400 shrink-0">放大倍率</span>
+                <input id="gen-hr-scale-range" type="range" min="1" max="4" step="0.05" value="1.5" oninput="syncHrField('scale', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-scale" type="number" min="1" max="4" step="0.05" value="1.5" oninput="syncHrField('scale', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
+              </div>
+
+              <!-- 高解析度修復 CFG -->
+              <div class="flex items-center gap-2 text-[11px]">
+                <span class="w-16 text-slate-400 shrink-0">修復 CFG</span>
+                <input id="gen-hr-cfg-range" type="range" min="1" max="20" step="0.5" value="7" oninput="syncHrField('cfg', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+                <input id="gen-hr-cfg" type="number" min="1" max="30" step="0.5" value="7" oninput="syncHrField('cfg', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 7. 未啟動時顯示單顆「一鍵啟動 WebUI」；啟動後依序顯示「開啟網頁」、「重新整理網頁」、「停止服務」 -->
+          <div class="h-[52px] flex items-center gap-1.5 shrink-0">
+            <button id="btn-open-webui" onclick="openWebUIBrowser()" class="hidden flex-1 h-full px-2 rounded-2xl text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40 hover:bg-blue-500/25 transition items-center justify-center gap-1 cursor-pointer truncate">
+              <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>開啟網頁</span>
+            </button>
+            <button id="btn-reload-webui" onclick="reloadWebUIPage()" class="hidden flex-1 h-full px-2 rounded-2xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 transition items-center justify-center gap-1 cursor-pointer truncate">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>重新整理網頁</span>
+            </button>
+            <button id="btn-launch-toggle" onclick="toggleWebUIService()" class="flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer truncate">
+              <i data-lucide="play" class="w-3.5 h-3.5 fill-current shrink-0"></i>
+              <span>一鍵啟動 WebUI</span>
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ==================== 2. 預設集與參數 (Profiles) ==================== -->
+      <section id="tab-profiles" class="hidden flex-1 min-h-0 flex-col gap-3 overflow-hidden">
+        <div class="flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <h2 class="text-base font-bold text-white">Config-Presets 預設集與啟動參數</h2>
+            <p class="text-xs text-slate-400">免滾動分頁檢視本機 <code class="text-blue-300">config-txt2img.json</code> / <code class="text-blue-300">config-img2img.json</code> 與 <code class="text-emerald-300">COMMANDLINE_ARGS</code>。</p>
+          </div>
+          <div class="inline-flex p-1 rounded-xl bg-[#131722] border border-slate-800">
+            <button onclick="switchProfileSubTab('presets')" id="prof-subbtn-presets" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold accent-bg text-white transition">🎛️ Config-Presets 預設集</button>
+            <button onclick="switchProfileSubTab('cli')" id="prof-subbtn-cli" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">⌨️ COMMANDLINE_ARGS 參數</button>
+          </div>
+        </div>
+
+        <div id="prof-subtab-presets" class="flex-1 min-h-0 grid grid-cols-12 gap-4 overflow-hidden">
+          <div class="col-span-5 glass-card rounded-2xl p-4 flex flex-col justify-between min-h-0 overflow-hidden">
+            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800 shrink-0">
+              <div class="inline-flex p-0.5 rounded-lg bg-[#0d1018] border border-slate-800">
+                <button id="prof-mode-txt2img" onclick="switchPresetMode('txt2img')" class="px-2.5 py-1 rounded text-[11px] font-semibold accent-bg text-white">txt2img</button>
+                <button id="prof-mode-img2img" onclick="switchPresetMode('img2img')" class="px-2.5 py-1 rounded text-[11px] font-semibold text-slate-400 hover:text-white">img2img</button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openConfigPresetsFolder()" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">開啟目錄</button>
+                <button onclick="loadRealConfigPresets(true)" class="px-2.5 py-1 rounded-lg text-[11px] accent-bg text-white hover:opacity-90">重載</button>
+              </div>
+            </div>
+
+            <div id="config-presets-card-list" class="flex-1 min-h-0 flex flex-col gap-2 py-2 overflow-hidden"></div>
+
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between shrink-0">
+              <span id="preset-page-info" class="text-[11px] font-mono text-slate-400">第 1 / 1 頁</span>
+              <div class="flex items-center gap-1.5">
+                <button id="preset-prev-btn" onclick="changePresetPage(-1)" class="pager-btn">上一頁</button>
+                <button id="preset-next-btn" onclick="changePresetPage(1)" class="pager-btn">下一頁</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-7 glass-card rounded-2xl p-4 flex flex-col justify-between min-h-0 overflow-hidden">
+            <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-800 shrink-0">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-semibold">目前檢視預設集</span>
+                  <span id="inspector-active-badge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">★ 目前套用</span>
+                </div>
+                <h3 id="inspector-preset-title" class="text-sm font-bold text-white mt-1 truncate">尚未載入</h3>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="copyCurrentPresetJson()" class="px-3 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">複製 JSON</button>
+                <button onclick="setInspectedAsDefault()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white accent-gradient hover:opacity-90">設為預設並記憶</button>
+              </div>
+            </div>
+
+            <div id="inspector-metrics-grid" class="grid grid-cols-4 gap-2.5 my-3 shrink-0"></div>
+
+            <div id="inspector-adetailer-box" class="flex-1 min-h-0 bg-[#0b0e16] border border-slate-800 rounded-xl p-3 flex flex-col gap-2 overflow-hidden"></div>
+          </div>
+        </div>
+
+        <div id="prof-subtab-cli" class="hidden flex-1 min-h-0 flex-col gap-4 overflow-hidden">
+          <div class="glass-card rounded-2xl p-5 flex-1 flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <div class="text-sm font-bold text-white">啟動命令列參數設定 (<code id="cli-bat-path-label" class="text-xs font-mono text-slate-400">webui-user.bat</code>)</div>
+                <div class="flex items-center gap-2">
+                  <button onclick="loadRealCommandlineArgs(true)" class="px-3 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">從 .bat 重新讀取</button>
+                  <button onclick="saveCurrentProfile()" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white accent-gradient hover:opacity-90">💾 寫入 webui-user.bat</button>
+                </div>
+              </div>
+              <input id="profile-args-input" type="text" oninput="syncCliArgsFrom('profile')" placeholder="例如：--api --listen --enable-insecure-extension-access" class="w-full bg-[#0b0e16] border border-slate-700 rounded-xl px-4 py-3 text-sm font-mono text-emerald-300 focus:outline-none focus:border-blue-500" />
+              <div>
+                <div class="text-xs font-semibold text-slate-300 mb-2">快速點擊加入 / 移除參數：</div>
+                <div id="cli-arg-pills" class="flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+            <div class="text-xs text-slate-500 border-t border-slate-800 pt-3">
+              提示：點選上方任意參數按鈕即可自動增減至命令列，按下「寫入 webui-user.bat」後即永久生效，並與首頁啟動控制台即時同步。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. 模型與 Wildcards (Models & Wildcards) ==================== -->
+      <section id="tab-models" class="hidden flex-1 min-h-0 flex-col gap-3 overflow-hidden">
+        <div class="flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <h2 class="text-base font-bold text-white">本機模型庫與 Wildcards 詞庫</h2>
+            <p class="text-xs text-slate-400">自動掃描 <code class="text-slate-300">models/</code> 內所有實體資料夾與嵌套子目錄，以及 <code class="text-amber-300">.yaml</code> / <code class="text-amber-300">.yml</code> / <code class="text-amber-300">.txt</code> 動態詞庫。</p>
+          </div>
+          <div class="inline-flex p-1 rounded-xl bg-[#131722] border border-slate-800">
+            <button onclick="switchSubTab('models-lib')" id="subtab-btn-models-lib" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold accent-bg text-white transition">📦 本機模型庫</button>
+            <button onclick="switchSubTab('wildcards-editor')" id="subtab-btn-wildcards-editor" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">🎲 Wildcards 預覽器</button>
+          </div>
+        </div>
+
+        <div id="subtab-models-lib" class="flex-1 min-h-0 flex gap-3 overflow-hidden">
+          <div class="w-56 shrink-0 glass-card rounded-2xl p-3 flex flex-col justify-between min-h-0 overflow-hidden">
+            <div class="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-800 shrink-0">
+              <span class="text-xs font-bold text-slate-200 truncate">models 資料夾</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="reloadModelsAndPreviews(true)" title="重新掃描模型與預覽圖" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300 border border-slate-700 flex items-center gap-1 transition cursor-pointer">
+                  <i data-lucide="refresh-cw" id="model-reload-icon" class="w-2.5 h-2.5"></i>
+                  <span>Reload</span>
+                </button>
+                <span id="model-total-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0</span>
+              </div>
+            </div>
+            <div id="model-folder-sidebar" class="flex-1 min-h-0 flex flex-col gap-1 py-2 overflow-hidden"></div>
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between shrink-0">
+              <span id="folder-page-info" class="text-[10px] font-mono text-slate-400">1/1</span>
+              <div class="flex items-center gap-1">
+                <button id="folder-prev-btn" onclick="changeFolderPage(-1)" class="pager-btn">‹</button>
+                <button id="folder-next-btn" onclick="changeFolderPage(1)" class="pager-btn">›</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex-1 min-w-0 flex flex-col gap-3 min-h-0 overflow-hidden">
+            <div class="flex items-center justify-between gap-2 shrink-0">
+              <span id="model-active-breadcrumb" class="text-xs font-mono text-slate-300 truncate">📁 全部模型</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <select id="model-sort-select" onchange="onModelSortChange(this.value)" class="bg-[#141824] border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none">
+                  <option value="name_asc">名稱 A → Z</option>
+                  <option value="name_desc">名稱 Z → A</option>
+                  <option value="date_desc">最新修改</option>
+                  <option value="date_asc">最舊修改</option>
+                  <option value="size_desc">檔案最大</option>
+                  <option value="size_asc">檔案最小</option>
+                </select>
+                <input id="model-search-input" type="text" oninput="modelCurrentPage=1; renderModels(currentModelFilter, currentModelSubFilter)" placeholder="搜尋模型名稱..." class="w-48 bg-[#141824] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" />
+                <button onclick="openMappedFolder('models')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-white accent-gradient hover:opacity-90 flex items-center gap-1.5 shrink-0">
+                  <i data-lucide="folder-open" class="w-3.5 h-3.5"></i> 開啟目錄
+                </button>
+              </div>
+            </div>
+
+            <div id="models-grid" class="flex-1 min-h-0 grid grid-cols-4 grid-rows-2 gap-3 overflow-hidden"></div>
+
+            <div class="flex items-center justify-between shrink-0 pt-1">
+              <span id="model-page-info" class="text-[11px] font-mono text-slate-400">第 1 / 1 頁（共 0 筆）</span>
+              <div class="flex items-center gap-1.5">
+                <button id="model-prev-btn" onclick="changeModelPage(-1)" class="pager-btn">上一頁</button>
+                <button id="model-next-btn" onclick="changeModelPage(1)" class="pager-btn">下一頁</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="subtab-wildcards-editor" class="hidden flex-1 min-h-0 grid-cols-12 gap-4 overflow-hidden">
+          <div class="col-span-4 glass-card rounded-2xl p-3.5 flex flex-col justify-between min-h-0 overflow-hidden">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800 shrink-0">
+              <span id="wc-tree-title" class="text-xs font-bold text-slate-200 truncate">Wildcards (0 檔)</span>
+              <select id="wc-sort-select" onchange="onWildcardSortChange(this.value)" class="bg-[#0e121d] border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none">
+                <option value="name_asc">名稱 A → Z</option>
+                <option value="name_desc">名稱 Z → A</option>
+                <option value="date_desc">最新修改</option>
+                <option value="lines_desc">行數最多</option>
+              </select>
+            </div>
+            <div id="wildcard-tree" class="flex-1 min-h-0 flex flex-col gap-1 py-2 overflow-hidden"></div>
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between shrink-0">
+              <span id="wc-page-info" class="text-[11px] font-mono text-slate-400">第 1 / 1 頁</span>
+              <div class="flex items-center gap-1.5">
+                <button id="wc-prev-btn" onclick="changeWcPage(-1)" class="pager-btn">上一頁</button>
+                <button id="wc-next-btn" onclick="changeWcPage(1)" class="pager-btn">下一頁</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-8 glass-card rounded-2xl p-4 flex flex-col justify-between gap-3 min-h-0 overflow-hidden">
+            <div class="flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="wc-current-filename" class="text-xs font-mono font-bold text-amber-300 truncate">尚未選取檔案</span>
+                <button onclick="copyCurrentWildcardSyntax()" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono shrink-0">複製 __詞庫__ 語法</button>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="saveCurrentWildcard()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">💾 儲存</button>
+                <button onclick="rollWildcardPreview()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white accent-gradient hover:opacity-90 flex items-center gap-1.5">
+                  <i data-lucide="dices" class="w-3.5 h-3.5"></i> 隨機抽詞
+                </button>
+              </div>
+            </div>
+            <textarea id="wc-editor-area" class="flex-1 min-h-0 w-full bg-[#090c13] border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none focus:border-blue-500 resize-none"></textarea>
+            <div class="bg-[#0d111a] border border-slate-800/90 rounded-xl p-3 shrink-0">
+              <div class="text-[10px] text-slate-400 mb-1">🎯 隨機抽樣結果：</div>
+              <div id="wc-roll-result" class="text-xs font-mono text-emerald-300 truncate">點擊上方「隨機抽詞」按鈕測試...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. 擴充套件管理 (Extensions) ==================== -->
+      <section id="tab-extensions" class="hidden flex-1 min-h-0 flex-col gap-3 overflow-hidden">
+        <div class="flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <h2 class="text-base font-bold text-white">擴充套件與 Git 版本管理</h2>
+            <p class="text-xs text-slate-400">掃描本機 <code class="text-slate-300">extensions/</code> 目錄，Git Pull 會自動暫存本機異動避免合併衝突。</p>
+          </div>
+          <button onclick="updateAllExtensionsGit()" class="px-4 py-2 rounded-xl text-xs font-semibold text-white accent-gradient hover:opacity-90 transition flex items-center gap-2">
+            <i data-lucide="refresh-cw" id="ext-refresh-icon" class="w-3.5 h-3.5"></i>
+            <span>全部執行 Git Pull 更新</span>
+          </button>
+        </div>
+
+        <div id="extensions-table-wrap" class="glass-card rounded-2xl flex-1 min-h-0 overflow-hidden flex flex-col">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-[#10141f] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <th class="py-2.5 px-4">擴充套件名稱</th>
+                <th class="py-2.5 px-4">Git 分支 / 狀態</th>
+                <th class="py-2.5 px-4">偵測結果</th>
+                <th class="py-2.5 px-4 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="extensions-table-body" class="divide-y divide-slate-800/70 text-xs"></tbody>
+          </table>
+        </div>
+
+        <div class="flex items-center justify-between shrink-0">
+          <span id="ext-page-info" class="text-[11px] font-mono text-slate-400">第 1 / 1 頁（共 0 個套件）</span>
+          <div class="flex items-center gap-1.5">
+            <button id="ext-prev-btn" onclick="changeExtPage(-1)" class="pager-btn">上一頁</button>
+            <button id="ext-next-btn" onclick="changeExtPage(1)" class="pager-btn">下一頁</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. 系統設定 (Settings) ==================== -->
+      <section id="tab-settings" class="hidden flex-1 min-h-0 flex-col gap-3 overflow-hidden">
+        <div class="shrink-0">
+          <h2 class="text-base font-bold text-white">啟動器系統設定</h2>
+          <p class="text-xs text-slate-400">設定 Neo Forge 本機路徑、啟動預設集、雙色 HEX 漸層主題與相片瀏覽器。</p>
+        </div>
+
+        <div class="flex-1 min-h-0 grid grid-cols-12 gap-4 overflow-hidden">
+          <div class="col-span-6 min-h-0 flex flex-col gap-3 overflow-hidden">
+            <div class="glass-card rounded-2xl p-4 flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
+              <div class="space-y-2.5">
+                <h3 class="text-xs font-bold text-white flex items-center gap-2">
+                  <i data-lucide="hard-drive" class="w-4 h-4 accent-text"></i> 路徑與程序設定
+                </h3>
+                <div class="flex gap-2">
+                  <input id="settings-root-path" type="text" placeholder="請選擇或輸入 SD WebUI Neo Forge 根目錄..." class="flex-1 bg-[#0b0e16] border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-blue-500" />
+                  <button onclick="pickRootFolderNative()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 shrink-0">瀏覽...</button>
+                  <button onclick="resolveAndSyncPaths(true)" class="px-3 py-1.5 rounded-xl accent-gradient text-xs font-semibold text-white shrink-0">自動偵測</button>
+                </div>
+
+                <div class="space-y-1.5 pt-1 border-t border-slate-800/80 text-[11px] font-mono">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-16 text-slate-400 shrink-0">啟動批次</span>
+                    <input id="input-path-bat" type="text" placeholder="webui-user.bat 路徑" class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 focus:border-blue-500 rounded-lg px-2 py-1 text-slate-300 focus:outline-none" />
+                    <button onclick="browseCustomPath('bat_path', true)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0">瀏覽</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-16 text-slate-400 shrink-0">模型目錄</span>
+                    <input id="input-path-models" type="text" placeholder="models 資料夾路徑" class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 focus:border-blue-500 rounded-lg px-2 py-1 text-slate-300 focus:outline-none" />
+                    <button onclick="browseCustomPath('models_dir', false)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0">瀏覽</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-16 text-slate-400 shrink-0">擴充套件</span>
+                    <input id="input-path-ext" type="text" placeholder="extensions 資料夾路徑" class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 focus:border-blue-500 rounded-lg px-2 py-1 text-slate-300 focus:outline-none" />
+                    <button onclick="browseCustomPath('extensions_dir', false)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0">瀏覽</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-16 text-slate-400 shrink-0">預設設定</span>
+                    <input id="input-path-presets" type="text" placeholder="config-txt2img.json 路徑" class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 focus:border-blue-500 rounded-lg px-2 py-1 text-slate-300 focus:outline-none" />
+                    <button onclick="browseCustomPath('config_presets_file', true)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0">瀏覽</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-16 text-slate-400 shrink-0">詞庫目錄</span>
+                    <input id="input-path-wc" type="text" placeholder="wildcards 資料夾路徑" class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 focus:border-blue-500 rounded-lg px-2 py-1 text-slate-300 focus:outline-none" />
+                    <button onclick="browseCustomPath('wildcards_dir', false)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0">瀏覽</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-16 text-slate-400 shrink-0">輸出圖庫</span>
+                    <input id="input-path-out" type="text" placeholder="output 輸出圖庫資料夾路徑" class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 focus:border-blue-500 rounded-lg px-2 py-1 text-slate-300 focus:outline-none" />
+                    <button onclick="browseCustomPath('outputs_dir', false)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0">瀏覽</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-1.5 pt-2 border-t border-slate-800/80 shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input id="setting-no-window" type="checkbox" checked onchange="persistAllSettings()" class="w-3.5 h-3.5 rounded accent-blue-500">
+                    <span>隱藏 CMD 黑視窗</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input id="setting-auto-browser" type="checkbox" checked onchange="persistAllSettings()" class="w-3.5 h-3.5 rounded accent-blue-500">
+                    <span>啟動後自動開網頁</span>
+                  </label>
+                  <button onclick="applyManualPaths(true)" class="px-3 py-1 rounded-lg accent-bg text-white text-[11px] font-semibold hover:opacity-90 shrink-0">
+                    套用並儲存路徑
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 flex flex-col gap-2 shrink-0">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-200">參數預設集 (Config-Presets)</span>
+                  <div class="inline-flex p-0.5 rounded-lg bg-[#0d1018] border border-slate-800">
+                    <button id="settings-mode-txt2img" onclick="switchPresetMode('txt2img')" class="px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white">txt2img</button>
+                    <button id="settings-mode-img2img" onclick="switchPresetMode('img2img')" class="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white">img2img</button>
+                  </div>
+                </div>
+                <button onclick="switchTab('profiles')" class="text-[11px] accent-text hover:underline">管理全部預設集 →</button>
+              </div>
+              <select id="quick-config-preset-select" onchange="selectConfigPreset(this.value, true)" class="w-full bg-[#0e121d] border border-slate-700/90 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none truncate">
+                <option value="">尚未載入預設集</option>
+              </select>
+              <div id="quick-preset-summary-pills" class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono"></div>
+            </div>
+          </div>
+
+          <div class="col-span-6 min-h-0 flex flex-col gap-3 overflow-hidden">
+            <div class="glass-card rounded-2xl p-4 flex flex-col gap-2.5 shrink-0">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold text-white flex items-center gap-2">
+                  <i data-lucide="paintbrush" class="w-4 h-4 accent-text"></i> 介面雙色漸層主題 (HEX)
+                </h3>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="applyPresetGradient('#e27dfd', '#39c5bb')" title="預設粉青" class="w-4 h-4 rounded-full border border-white/20" style="background: linear-gradient(135deg, #e27dfd, #39c5bb)"></button>
+                  <button onclick="applyPresetGradient('#3b82f6', '#6366f1')" title="科技藍" class="w-4 h-4 rounded-full border border-white/20" style="background: linear-gradient(135deg, #3b82f6, #6366f1)"></button>
+                  <button onclick="applyPresetGradient('#8b5cf6', '#ec4899')" title="賽博紫" class="w-4 h-4 rounded-full border border-white/20" style="background: linear-gradient(135deg, #8b5cf6, #ec4899)"></button>
+                  <button onclick="applyPresetGradient('#10b981', '#06b6d4')" title="翡翠綠" class="w-4 h-4 rounded-full border border-white/20" style="background: linear-gradient(135deg, #10b981, #06b6d4)"></button>
+                  <button onclick="applyPresetGradient('#f59e0b', '#ef4444')" title="熔岩橘" class="w-4 h-4 rounded-full border border-white/20" style="background: linear-gradient(135deg, #f59e0b, #ef4444)"></button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="flex items-center gap-2 bg-[#0b0e16] border border-slate-700 rounded-xl px-2.5 py-1">
+                  <input id="theme-color-1-picker" type="color" value="#e27dfd" oninput="onThemeColorInput(1, this.value)" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0" />
+                  <input id="theme-color-1-hex" type="text" value="#E27DFD" maxlength="7" oninput="onThemeHexTyped(1, this.value)" class="w-full bg-transparent text-xs font-mono text-slate-200 focus:outline-none uppercase" />
+                </div>
+                <div class="flex items-center gap-2 bg-[#0b0e16] border border-slate-700 rounded-xl px-2.5 py-1">
+                  <input id="theme-color-2-picker" type="color" value="#39c5bb" oninput="onThemeColorInput(2, this.value)" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0" />
+                  <input id="theme-color-2-hex" type="text" value="#39C5BB" maxlength="7" oninput="onThemeHexTyped(2, this.value)" class="w-full bg-transparent text-xs font-mono text-slate-200 focus:outline-none uppercase" />
+                </div>
+              </div>
+              <div class="h-1.5 rounded-full accent-gradient border border-white/10"></div>
+              <div class="flex items-center justify-between pt-1.5 border-t border-slate-800 text-xs">
+                <span class="text-slate-400">主程式 Git Pull 更新</span>
+                <button onclick="checkNeoForgeCoreUpdate()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">檢查 Neo Forge 更新</button>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-3.5 flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 shrink-0">
+                <h3 class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <i data-lucide="image-plus" class="w-4 h-4 accent-text"></i> 圖片預覽與相片瀏覽器
+                </h3>
+                <div class="flex items-center gap-2">
+                  <div class="inline-flex p-0.5 rounded-lg bg-[#0d1018] border border-slate-800">
+                    <button id="preview-mode-auto-btn" onclick="setPreviewSourceMode('auto', true)" class="px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white transition">自動抓最新</button>
+                    <button id="preview-mode-custom-btn" onclick="setPreviewSourceMode('custom', true)" class="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition">自選照片</button>
+                  </div>
+                  <label class="inline-flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer">
+                    <input id="toggle-dynamic-banner" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-blue-500" onchange="toggleDynamicBanner(this.checked)">
+                    <span>自動監看</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3.5 h-[136px] shrink-0">
+                <div class="h-full aspect-square rounded-xl border border-slate-800 bg-black relative overflow-hidden flex items-center justify-center shrink-0">
+                  <div id="settings-image-preview" class="w-full h-full bg-contain bg-center bg-no-repeat"></div>
+                  <div id="settings-image-empty" class="absolute inset-0 flex flex-col items-center justify-center text-[10px] text-slate-600 pointer-events-none gap-1">
+                    <i data-lucide="image" class="w-5 h-5 opacity-45"></i>
+                    <span>尚無圖片</span>
+                  </div>
+                  <div class="absolute inset-x-0 top-0 px-2 py-1 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-[9px] font-mono pointer-events-none">
+                    <span class="text-white font-bold">預覽</span>
+                    <span id="settings-preview-badge" class="text-emerald-300">自動最新</span>
+                  </div>
+                </div>
+
+                <div class="flex-1 min-w-0 h-full flex flex-col justify-between py-0.5">
+                  <div class="space-y-1 min-w-0">
+                    <div id="settings-preview-mode-title" class="text-[11px] text-emerald-400 font-semibold flex items-center gap-1.5">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                      <span>自動監看最新出圖</span>
+                    </div>
+                    <div id="settings-banner-file-label" class="text-xs font-mono text-slate-200 truncate">尚未偵測</div>
+                    <p id="settings-preview-mode-desc" class="text-[10px] text-slate-500 leading-snug line-clamp-2">
+                      偵測到輸出資料夾有新圖時自動更新；亦可點擊下方相片瀏覽器切換為「自選照片」。
+                    </p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="pickCustomPreviewImage()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white accent-gradient hover:opacity-90">自選圖片...</button>
+                    <button onclick="refreshSettingsPreviewAndGallery()" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">重新整理</button>
+                    <button onclick="switchTab('launch')" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">查看首頁</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex-1 min-h-0 pt-2 border-t border-slate-800/90 flex flex-col justify-between gap-1.5 overflow-hidden">
+                <div class="flex items-center justify-between shrink-0">
+                  <span class="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
+                    <i data-lucide="image" class="w-3 h-3 accent-text"></i> 相片瀏覽器（點擊圖片套用至主畫面）
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    <span id="photo-browser-page-info" class="text-[10px] font-mono text-slate-400">0 張</span>
+                    <button id="photo-prev-btn" onclick="changePhotoBrowserPage(-1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 disabled:opacity-35">‹</button>
+                    <button id="photo-next-btn" onclick="changePhotoBrowserPage(1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 disabled:opacity-35">›</button>
+                  </div>
+                </div>
+                <div id="photo-browser-grid" class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
+                  <div class="w-full h-full rounded-xl bg-black border border-slate-800 flex items-center justify-center text-[11px] text-slate-500">尚未載入相片</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    const tauriInvoke = window.__TAURI__?.core?.invoke || null;
+    const tauriListen = window.__TAURI__?.event?.listen || null;
+
+    // ==================== 全域狀態 ====================
+    let mappedPaths = {
+      root_dir: '',
+      bat_path: '',
+      models_dir: '',
+      extensions_dir: '',
+      config_presets_file: '',
+      wildcards_dir: '',
+      outputs_dir: ''
+    };
+
+    let currentTab = 'launch';
+    let isRunning = false;
+    let isStarting = false;
+    let autoOpenedBrowserThisRun = false;
+
+    // Config-Presets 狀態
+    let currentPresetMode = localStorage.getItem('neoforge_preset_mode') || 'txt2img';
+    let configPresetsMap = { txt2img: {}, img2img: {} };
+    let activeConfigPresetKey = localStorage.getItem(`neoforge_active_preset_${currentPresetMode}`) || '';
+    let inspectedConfigPresetKey = activeConfigPresetKey;
+    let presetCurrentPage = 1;
+
+    // COMMANDLINE_ARGS 預設與指定可選參數
+    const DEFAULT_CLI_ARGS = '--api --listen --enable-insecure-extension-access --disable-gpu-warning';
+    const COMMON_CLI_FLAGS = [
+      { flag: '--api', label: 'API 即時預覽' },
+      { flag: '--autolaunch', label: '自動開網頁' },
+      { flag: '--cuda-malloc', label: 'CUDA Malloc' },
+      { flag: '--cuda-stream', label: 'CUDA Stream' },
+      { flag: '--listen', label: '區網連線' },
+      { flag: '--enable-insecure-extension-access', label: '允許擴充存取' },
+      { flag: '--disable-gpu-warning', label: '關閉 GPU 警告' },
+      { flag: '--xformers', label: 'xFormers' },
+      { flag: '--sage', label: 'SageAttention' },
+      { flag: '--uv', label: 'UV 套件加速' },
+      { flag: '--pin-shared-memory', label: '鎖定共享記憶體' },
+      { flag: '--skip-python-version-check', label: '略過 Python 檢查' },
+      { flag: '--skip-torch-cuda-test', label: '略過 CUDA 測試' },
+      { flag: '--skip-version-check', label: '略過版本檢查' },
+      { flag: '--skip-prepare-environment', label: '略過環境準備' },
+      { flag: '--skip-install', label: '略過套件安裝' }
+    ];
+    let discoveredCustomFlags = [];
+
+    // 模型庫狀態
+    let localModelsList = [];
+    let currentModelFilter = 'ALL';
+    let currentModelSubFilter = 'ALL';
+    let currentModelSort = localStorage.getItem('neoforge_model_sort') || 'name_asc';
+    let modelCurrentPage = 1;
+    const MODELS_PER_PAGE = 8;
+    let folderCurrentPage = 1;
+
+    // Wildcards 狀態
+    let localWildcardsList = [];
+    let currentWildcardRelPath = '';
+    let currentWildcardSort = localStorage.getItem('neoforge_wc_sort') || 'name_asc';
+    let wcCurrentPage = 1;
+
+    // 擴充套件狀態
+    let localExtensionsList = [];
+    let extCurrentPage = 1;
+
+    // 系統監控與最新圖片狀態
+    let isFetchingMetrics = false;
+    let isScanningImage = false;
+    let lastKnownImagePath = '';
+    let lastSavedImageDataUrl = '';
+    let lastSavedImageFileName = '';
+    let previewSourceMode = localStorage.getItem('neoforge_preview_mode') || 'auto';
+    let customPreviewImagePath = localStorage.getItem('neoforge_custom_preview_path') || '';
+    let galleryImagePaths = [];
+    let galleryCurrentPage = 1;
+    const GALLERY_PER_PAGE = 1;
+    const galleryThumbCache = new Map();
+    let isLiveGenerating = false;
+    let isPollingLiveProgress = false;
+    let lastLivePreviewId = -1;
+    let detectedWebUiPort = 7860;
+    let dynamicBannerEnabled = true;
+
+    // 直接生圖控制狀態
+    let genMode = 'idle'; // 'idle' | 'normal' | 'infinite'
+    let infiniteLoopStopRequested = false;
+    let checkpointsSyncedOnce = false;
+
+    // ==================== 同步寫入 %APPDATA% 系統設定檔 ====================
+    async function persistAllSettings() {
+      localStorage.setItem('neoforge_mapped_paths', JSON.stringify(mappedPaths));
+      if (!tauriInvoke) return;
+      const c1 = document.getElementById('theme-color-1-picker')?.value || '#e27dfd';
+      const c2 = document.getElementById('theme-color-2-picker')?.value || '#39c5bb';
+      const silentLaunch = document.getElementById('setting-no-window')?.checked ?? true;
+      const autoOpenBrowser = document.getElementById('setting-auto-browser')?.checked ?? true;
+      const cliArgs = getCurrentCliArgsString();
+
+      try {
+        await tauriInvoke('save_launcher_config', {
+          config: {
+            root_dir: mappedPaths.root_dir || '',
+            bat_path: mappedPaths.bat_path || '',
+            models_dir: mappedPaths.models_dir || '',
+            extensions_dir: mappedPaths.extensions_dir || '',
+            config_presets_file: mappedPaths.config_presets_file || '',
+            wildcards_dir: mappedPaths.wildcards_dir || '',
+            outputs_dir: mappedPaths.outputs_dir || '',
+            cli_args: cliArgs,
+            hex_start: c1,
+            hex_end: c2,
+            preview_mode: previewSourceMode,
+            custom_preview_path: customPreviewImagePath || '',
+            silent_launch: silentLaunch,
+            auto_open_browser: autoOpenBrowser
+          }
+        });
+      } catch (_) {}
+    }
+
+    // ==================== 右側生圖控制面板：表單狀態記憶、提示詞載入與連動 ====================
+    function saveGenFormState() {
+      const state = {
+        pos: document.getElementById('gen-positive-prompt')?.value || '',
+        neg: document.getElementById('gen-negative-prompt')?.value || '',
+        width: Number(document.getElementById('gen-width')?.value || 832),
+        height: Number(document.getElementById('gen-height')?.value || 1216),
+        n_iter: Number(document.getElementById('gen-n-iter')?.value || 1),
+        batch_size: Number(document.getElementById('gen-batch-size')?.value || 1),
+        enable_hr: Boolean(document.getElementById('gen-enable-hr')?.checked),
+        hr_upscaler: document.getElementById('gen-hr-upscaler')?.value || 'Latent',
+        hr_steps: Number(document.getElementById('gen-hr-steps')?.value || 15),
+        hr_scale: Number(document.getElementById('gen-hr-scale')?.value || 1.5),
+        hr_cfg: Number(document.getElementById('gen-hr-cfg')?.value || 7)
+      };
+      localStorage.setItem('neoforge_gen_form_state', JSON.stringify(state));
+    }
+
+    function restoreGenFormState() {
+      try {
+        const raw = localStorage.getItem('neoforge_gen_form_state');
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (s.pos !== undefined) document.getElementById('gen-positive-prompt').value = s.pos;
+        if (s.neg !== undefined) document.getElementById('gen-negative-prompt').value = s.neg;
+        if (s.width) document.getElementById('gen-width').value = s.width;
+        if (s.height) document.getElementById('gen-height').value = s.height;
+        if (s.n_iter) document.getElementById('gen-n-iter').value = s.n_iter;
+        if (s.batch_size) document.getElementById('gen-batch-size').value = s.batch_size;
+        if (typeof s.enable_hr === 'boolean') {
+          document.getElementById('gen-enable-hr').checked = s.enable_hr;
+          toggleHiresInputs(s.enable_hr);
+        }
+        if (s.hr_upscaler) document.getElementById('gen-hr-upscaler').value = s.hr_upscaler;
+        if (s.hr_steps !== undefined) syncHrField('steps', s.hr_steps, false);
+        if (s.hr_scale !== undefined) syncHrField('scale', s.hr_scale, false);
+        if (s.hr_cfg !== undefined) syncHrField('cfg', s.hr_cfg, false);
+      } catch (_) {}
+    }
+
+    async function loadPromptsFromUiConfig(notify = false) {
+      if (!tauriInvoke || !mappedPaths.bat_path) return;
+      try {
+        const raw = await tauriInvoke('read_webui_ui_config', { batPath: mappedPaths.bat_path });
+        const uiCfg = JSON.parse(raw || '{}');
+        if (!uiCfg || typeof uiCfg !== 'object') return;
+
+        const posPrompt = uiCfg['txt2img/Prompt/value'] ?? uiCfg['txt2img_prompt'];
+        const negPrompt = uiCfg['txt2img/Negative prompt/value'] ?? uiCfg['txt2img_negative_prompt'];
+
+        let updated = false;
+        const posEl = document.getElementById('gen-positive-prompt');
+        const negEl = document.getElementById('gen-negative-prompt');
+
+        if (typeof posPrompt === 'string' && posEl) {
+          posEl.value = posPrompt;
+          updated = true;
+        }
+        if (typeof negPrompt === 'string' && negEl) {
+          negEl.value = negPrompt;
+          updated = true;
+        }
+
+        if (updated) {
+          saveGenFormState();
+          if (notify) showToast('已從 ui-config.json 載入 txt2img 正反向提示詞', 'success');
+        }
+      } catch (_) {}
+    }
+
+    function toggleHiresInputs(enabled) {
+      const wrap = document.getElementById('hires-controls-wrap');
+      if (!wrap) return;
+      if (enabled) {
+        wrap.classList.remove('opacity-60');
+      } else {
+        wrap.classList.add('opacity-60');
+      }
+    }
+
+    function syncHrField(kind, val, save = true) {
+      const rangeEl = document.getElementById(`gen-hr-${kind}-range`);
+      const numEl = document.getElementById(`gen-hr-${kind}`);
+      if (rangeEl && rangeEl.value !== String(val)) rangeEl.value = val;
+      if (numEl && numEl.value !== String(val)) numEl.value = val;
+      if (save) saveGenFormState();
+    }
+
+    // 依資料夾與字母順序分組渲染權重存檔點選單
+    function renderGroupedCheckpointOptions(sel, items) {
+      if (!sel) return;
+      const currentVal = sel.value;
+      const groups = new Map();
+
+      items.forEach(item => {
+        const folder = item.folder || '(根目錄)';
+        if (!groups.has(folder)) groups.set(folder, []);
+        groups.get(folder).push(item);
+      });
+
+      const sortedFolders = Array.from(groups.keys()).sort((a, b) => {
+        if (a === '(根目錄)') return -1;
+        if (b === '(根目錄)') return 1;
+        return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+      });
+
+      sel.innerHTML = sortedFolders.map(folder => {
+        const list = groups.get(folder).sort((a, b) =>
+          a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' })
+        );
+        const optionsHtml = list.map(it =>
+          `<option value="${escapeHtml(it.value)}">${escapeHtml(it.label)}</option>`
+        ).join('');
+        return `<optgroup label="📁 ${escapeHtml(folder)}">${optionsHtml}</optgroup>`;
+      }).join('');
+
+      if (currentVal && Array.from(sel.options).some(o => o.value === currentVal)) {
+        sel.value = currentVal;
+      }
+    }
+
+    function populateCheckpointsFromLocal() {
+      const sel = document.getElementById('gen-checkpoint-select');
+      if (!sel) return;
+      const ckpts = localModelsList.filter(m => {
+        const t = m.model_type.toLowerCase();
+        return t.includes('stable-diffusion') || t.includes('unet') || t.includes('checkpoint');
+      });
+      if (ckpts.length === 0) return;
+
+      const items = ckpts.map(c => {
+        const relPath = c.sub_folder ? `${c.sub_folder}\\${c.name}` : c.name;
+        return {
+          folder: c.sub_folder || '(根目錄)',
+          label: c.name,
+          value: relPath
+        };
+      });
+      renderGroupedCheckpointOptions(sel, items);
+    }
+
+    async function refreshWebUiCheckpoints(notify = false) {
+      if (!tauriInvoke) return;
+      const icon = document.getElementById('ckpt-refresh-icon');
+      const badge = document.getElementById('ckpt-sync-badge');
+      const sel = document.getElementById('gen-checkpoint-select');
+      if (icon) icon.classList.add('animate-spin');
+
+      try {
+        try {
+          await tauriInvoke('webui_api_request', {
+            port: detectedWebUiPort,
+            method: 'POST',
+            endpoint: '/sdapi/v1/refresh-checkpoints',
+            body: null,
+            timeout_secs: 15
+          });
+        } catch (_) {}
+
+        const [modelsRaw, optsRaw, upscalersRaw] = await Promise.all([
+          tauriInvoke('webui_api_request', {
+            port: detectedWebUiPort,
+            method: 'GET',
+            endpoint: '/sdapi/v1/sd-models',
+            body: null,
+            timeout_secs: 15
+          }),
+          tauriInvoke('webui_api_request', {
+            port: detectedWebUiPort,
+            method: 'GET',
+            endpoint: '/sdapi/v1/options',
+            body: null,
+            timeout_secs: 15
+          }).catch(() => null),
+          tauriInvoke('webui_api_request', {
+            port: detectedWebUiPort,
+            method: 'GET',
+            endpoint: '/sdapi/v1/upscalers',
+            body: null,
+            timeout_secs: 15
+          }).catch(() => null)
+        ]);
+
+        const models = JSON.parse(modelsRaw || '[]');
+        if (Array.isArray(models) && models.length > 0 && sel) {
+          const items = models.map(m => {
+            const title = m.title || m.model_name || '';
+            const rawName = (m.model_name || title).replace(/\s*\[[0-9a-fA-F]+\]$/, '');
+            const normalized = rawName.replace(/\//g, '\\');
+            const slashIdx = normalized.lastIndexOf('\\');
+            const folder = slashIdx >= 0 ? normalized.substring(0, slashIdx).replace(/\\/g, '/') : '(根目錄)';
+            const label = slashIdx >= 0 ? normalized.substring(slashIdx + 1) : normalized;
+            return {
+              folder,
+              label,
+              value: title
+            };
+          });
+          renderGroupedCheckpointOptions(sel, items);
+
+          checkpointsSyncedOnce = true;
+          if (badge) {
+            badge.textContent = `已同步 ${models.length} 個`;
+            badge.className = 'text-[10px] font-mono text-emerald-400';
+          }
+        }
+
+        if (optsRaw) {
+          const opts = JSON.parse(optsRaw);
+          if (opts.sd_model_checkpoint && sel) {
+            sel.value = opts.sd_model_checkpoint;
+          }
+        }
+
+        if (upscalersRaw) {
+          const ups = JSON.parse(upscalersRaw);
+          const upSel = document.getElementById('gen-hr-upscaler');
+          if (Array.isArray(ups) && ups.length > 0 && upSel) {
+            const prevUp = upSel.value;
+            upSel.innerHTML = ups.map(u => `<option value="${escapeHtml(u.name)}">${escapeHtml(u.name)}</option>`).join('');
+            if (Array.from(upSel.options).some(o => o.value === prevUp)) {
+              upSel.value = prevUp;
+            }
+          }
+        }
+
+        if (notify) showToast(`已從 WebUI 同步 ${models.length} 個權重存檔點`, 'success');
+      } catch (err) {
+        populateCheckpointsFromLocal();
+        if (badge) {
+          badge.textContent = '本機清單';
+          badge.className = 'text-[10px] font-mono text-slate-400';
+        }
+        if (notify) showToast(`WebUI 尚未連線，已顯示本機掃描模型清單`, 'info');
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    async function onSelectCheckpoint(title) {
+      if (!tauriInvoke || !title) return;
+      const badge = document.getElementById('ckpt-sync-badge');
+      if (badge) {
+        badge.textContent = '切換中...';
+        badge.className = 'text-[10px] font-mono text-amber-300';
+      }
+      try {
+        await tauriInvoke('webui_api_request', {
+          port: detectedWebUiPort,
+          method: 'POST',
+          endpoint: '/sdapi/v1/options',
+          body: JSON.stringify({ sd_model_checkpoint: title }),
+          timeout_secs: 60
+        });
+        if (badge) {
+          badge.textContent = '已切換';
+          badge.className = 'text-[10px] font-mono text-emerald-400';
+        }
+        showToast(`已切換權重存檔點：${title}`, 'success');
+      } catch (err) {
+        if (badge) {
+          badge.textContent = '切換失敗';
+          badge.className = 'text-[10px] font-mono text-rose-400';
+        }
+        showToast(`切換模型失敗（請確認 WebUI 已啟動並帶有 --api）：${err}`, 'warning');
+      }
+    }
+
+    // 待機顯示「普通生成 / 無限生成」，開始任一生成後兩格同步切換為「停止生成 / 跳過當前」
+    function updateGenerateButtonsUI() {
+      const leftBtn = document.getElementById('btn-gen-left');
+      const rightBtn = document.getElementById('btn-gen-right');
+      if (!leftBtn || !rightBtn) return;
+
+      if (genMode === 'normal' || genMode === 'infinite') {
+        leftBtn.disabled = false;
+        leftBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        leftBtn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span>停止生成</span>';
+
+        rightBtn.disabled = false;
+        rightBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        rightBtn.innerHTML = '<i data-lucide="skip-forward" class="w-3.5 h-3.5"></i><span>跳過當前</span>';
+      } else {
+        leftBtn.disabled = false;
+        leftBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        leftBtn.innerHTML = '<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>普通生成</span>';
+
+        rightBtn.disabled = false;
+        rightBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/45 transition flex items-center justify-center gap-1.5 cursor-pointer';
+        rightBtn.innerHTML = '<i data-lucide="infinity" class="w-3.5 h-3.5"></i><span>無限生成</span>';
+      }
+      lucide.createIcons();
+      initAllWheelPagers();
+    }
+
+    // 從當前預設集組裝 ADetailer 與 ControlNet 擴充套件參數
+    function buildAlwaysOnScriptsFromPreset(presetData) {
+      const scripts = {};
+      if (!presetData || typeof presetData !== 'object') return scripts;
+
+      // 1. 解析 ADetailer 槽位（支援 Slot 1 ~ Slot 8）
+      const adEnabled = presetData['script_txt2img_adetailer_ad_main_accordion-checkbox'] !== false
+        && presetData.script_txt2img_adetailer_ad_enable !== false;
+      const suffixes = ['', '_2nd', '_3rd', '_4th', '_5th', '_6th', '_7th', '_8th'];
+      const adArgs = [];
+
+      suffixes.forEach((suf) => {
+        const model = presetData[`script_txt2img_adetailer_ad_model${suf}`];
+        if (model && model !== 'None') {
+          adArgs.push({
+            ad_model: model,
+            ad_prompt: presetData[`script_txt2img_adetailer_ad_prompt${suf}`] || '',
+            ad_negative_prompt: presetData[`script_txt2img_adetailer_ad_negative_prompt${suf}`] || '',
+            ad_confidence: Number(presetData[`script_txt2img_adetailer_ad_confidence${suf}`] ?? 0.3),
+            ad_mask_min_ratio: Number(presetData[`script_txt2img_adetailer_ad_mask_min_ratio${suf}`] ?? 0.0),
+            ad_mask_max_ratio: Number(presetData[`script_txt2img_adetailer_ad_mask_max_ratio${suf}`] ?? 1.0),
+            ad_dilate_erode: Number(presetData[`script_txt2img_adetailer_ad_dilate_erode${suf}`] ?? 4),
+            ad_x_offset: Number(presetData[`script_txt2img_adetailer_ad_x_offset${suf}`] ?? 0),
+            ad_y_offset: Number(presetData[`script_txt2img_adetailer_ad_y_offset${suf}`] ?? 0),
+            ad_mask_merge_invert: presetData[`script_txt2img_adetailer_ad_mask_merge_invert${suf}`] || 'None',
+            ad_mask_blur: Number(presetData[`script_txt2img_adetailer_ad_mask_blur${suf}`] ?? 4),
+            ad_denoising_strength: Number(presetData[`script_txt2img_adetailer_ad_denoising_strength${suf}`] ?? 0.4),
+            ad_inpaint_only_masked: presetData[`script_txt2img_adetailer_ad_inpaint_only_masked${suf}`] !== false,
+            ad_inpaint_only_masked_padding: Number(presetData[`script_txt2img_adetailer_ad_inpaint_only_masked_padding${suf}`] ?? 32),
+            ad_use_inpaint_width_height: Boolean(presetData[`script_txt2img_adetailer_ad_use_inpaint_width_height${suf}`]),
+            ad_inpaint_width: Number(presetData[`script_txt2img_adetailer_ad_inpaint_width${suf}`] ?? 512),
+            ad_inpaint_height: Number(presetData[`script_txt2img_adetailer_ad_inpaint_height${suf}`] ?? 512),
+            ad_use_steps: Boolean(presetData[`script_txt2img_adetailer_ad_use_steps${suf}`]),
+            ad_steps: Number(presetData[`script_txt2img_adetailer_ad_steps${suf}`] ?? 28),
+            ad_use_cfg_scale: Boolean(presetData[`script_txt2img_adetailer_ad_use_cfg_scale${suf}`]),
+            ad_cfg_scale: Number(presetData[`script_txt2img_adetailer_ad_cfg_scale${suf}`] ?? 7.0),
+            ad_use_checkpoint: Boolean(presetData[`script_txt2img_adetailer_ad_use_checkpoint${suf}`]),
+            ad_checkpoint: presetData[`script_txt2img_adetailer_ad_checkpoint${suf}`] || 'Use same checkpoint',
+            ad_use_vae: Boolean(presetData[`script_txt2img_adetailer_ad_use_vae${suf}`]),
+            ad_vae: presetData[`script_txt2img_adetailer_ad_vae${suf}`] || 'Use same VAE',
+            ad_use_sampler: Boolean(presetData[`script_txt2img_adetailer_ad_use_sampler${suf}`]),
+            ad_sampler: presetData[`script_txt2img_adetailer_ad_sampler${suf}`] || 'DPM++ 2M',
+            ad_scheduler: presetData[`script_txt2img_adetailer_ad_scheduler${suf}`] || 'Use same scheduler',
+            ad_use_noise_multiplier: Boolean(presetData[`script_txt2img_adetailer_ad_use_noise_multiplier${suf}`]),
+            ad_noise_multiplier: Number(presetData[`script_txt2img_adetailer_ad_noise_multiplier${suf}`] ?? 1.0),
+            ad_restore_face: Boolean(presetData[`script_txt2img_adetailer_ad_restore_face${suf}`]),
+            ad_controlnet_model: presetData[`script_txt2img_adetailer_ad_controlnet_model${suf}`] || 'None',
+            ad_controlnet_module: presetData[`script_txt2img_adetailer_ad_controlnet_module${suf}`] || 'None',
+            ad_controlnet_weight: Number(presetData[`script_txt2img_adetailer_ad_controlnet_weight${suf}`] ?? 1.0)
+          });
+        }
+      });
+
+      if (adEnabled && adArgs.length > 0) {
+        scripts['ADetailer'] = { args: [true, false, ...adArgs] };
+      }
+
+      // 2. 解析 ControlNet 槽位（符合 WebUI / Forge API 標準 ControlNet 結構）
+      const cnUnits = [];
+      for (let idx = 0; idx < 4; idx++) {
+        const prefix = idx === 0 ? 'script_txt2img_controlnet_' : `script_txt2img_controlnet_${idx}_`;
+        const enabled = presetData[`${prefix}enabled`] === true || presetData[`${prefix}enable`] === true;
+        const model = presetData[`${prefix}model`];
+        if (enabled && model && model !== 'None') {
+          cnUnits.push({
+            is_ui: true,
+            enabled: true,
+            module: presetData[`${prefix}preprocessor`] || presetData[`${prefix}module`] || 'none',
+            model: model,
+            weight: Number(presetData[`${prefix}weight`] ?? 1.0),
+            resize_mode: presetData[`${prefix}resize_mode`] || 'Crop and Resize',
+            control_mode: presetData[`${prefix}control_mode`] || 'Balanced',
+            guidance_start: Number(presetData[`${prefix}guidance_start`] ?? 0.0),
+            guidance_end: Number(presetData[`${prefix}guidance_end`] ?? 1.0),
+            pixel_perfect: presetData[`${prefix}pixel_perfect`] !== false
+          });
+        }
+      }
+      if (cnUnits.length > 0) {
+        scripts['controlnet'] = { args: cnUnits };
+      }
+
+      return scripts;
+    }
+
+    function buildTxt2ImgPayload() {
+      const enableHr = Boolean(document.getElementById('gen-enable-hr')?.checked);
+      const hrSteps = Math.max(0, parseInt(document.getElementById('gen-hr-steps')?.value || '15', 10));
+      const hrScale = Math.max(1, parseFloat(document.getElementById('gen-hr-scale')?.value || '1.5'));
+      const hrCfg = Math.max(1, parseFloat(document.getElementById('gen-hr-cfg')?.value || '7'));
+      const hrUpscaler = document.getElementById('gen-hr-upscaler')?.value || 'Latent';
+
+      const txtPresets = configPresetsMap.txt2img || {};
+      const activeKey = localStorage.getItem('neoforge_active_preset_txt2img') || activeConfigPresetKey;
+      const presetData = txtPresets[activeKey] || {};
+
+      const baseSteps = Math.max(1, parseInt(presetData.txt2img_steps || '28', 10));
+      const baseCfg = Number(presetData.txt2img_cfg_scale ?? 7);
+      const samplerName = presetData.txt2img_sampling || 'Euler a';
+      const schedulerName = presetData.txt2img_scheduler || 'Automatic';
+      const denoising = Number(presetData.txt2img_denoising_strength ?? 0.45);
+      const alwaysonScripts = buildAlwaysOnScriptsFromPreset(presetData);
+
+      const payload = {
+        prompt: document.getElementById('gen-positive-prompt')?.value || '',
+        negative_prompt: document.getElementById('gen-negative-prompt')?.value || '',
+        width: Math.max(64, parseInt(document.getElementById('gen-width')?.value || '832', 10)),
+        height: Math.max(64, parseInt(document.getElementById('gen-height')?.value || '1216', 10)),
+        n_iter: Math.max(1, parseInt(document.getElementById('gen-n-iter')?.value || '1', 10)),
+        batch_size: Math.max(1, parseInt(document.getElementById('gen-batch-size')?.value || '1', 10)),
+        sampler_name: samplerName,
+        scheduler: schedulerName,
+        steps: baseSteps,
+        cfg_scale: baseCfg,
+        seed: -1,
+        send_images: false,
+        save_images: true,
+        enable_hr: enableHr,
+        hr_additional_modules: [],
+        alwayson_scripts: alwaysonScripts
+      };
+
+      if (enableHr) {
+        payload.hr_upscaler = hrUpscaler;
+        payload.hr_second_pass_steps = hrSteps;
+        payload.hr_scale = hrScale;
+        payload.hr_cfg = hrCfg;
+        payload.denoising_strength = denoising;
+      }
+      return payload;
+    }
+
+    function clearLivePreviewPanel() {
+      isLiveGenerating = false;
+      lastLivePreviewId = -1;
+
+      const liveImgEl = document.getElementById('live-preview-image');
+      const liveEmptyEl = document.getElementById('live-preview-empty');
+      const titleEl = document.getElementById('live-preview-title');
+      const statusEl = document.getElementById('live-preview-status');
+      const overlayEl = document.getElementById('live-gen-overlay');
+
+      if (liveImgEl) liveImgEl.style.backgroundImage = '';
+      if (liveEmptyEl) liveEmptyEl.classList.remove('hidden');
+      if (titleEl) {
+        titleEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span><span>即時採樣預覽</span>';
+      }
+      if (statusEl) {
+        statusEl.textContent = '待機中';
+        statusEl.className = 'text-[10px] font-mono text-slate-400 truncate max-w-[55%]';
+      }
+      if (overlayEl) overlayEl.classList.add('hidden');
+    }
+
+    async function handleLeftGenButtonClick() {
+      if (!tauriInvoke) {
+        showToast('請在 Tauri 桌面執行環境中使用生圖功能', 'warning');
+        return;
+      }
+
+      if (genMode === 'normal' || genMode === 'infinite') {
+        infiniteLoopStopRequested = true;
+        try {
+          await tauriInvoke('webui_api_request', {
+            port: detectedWebUiPort,
+            method: 'POST',
+            endpoint: '/sdapi/v1/interrupt',
+            body: null,
+            timeout_secs: 10
+          });
+          showToast('已送出停止生成指令', 'warning');
+        } catch (err) {
+          showToast(`停止生成失敗：${err}`, 'warning');
+        }
+        return;
+      }
+
+      genMode = 'normal';
+      updateGenerateButtonsUI();
+      saveGenFormState();
+
+      try {
+        const payload = buildTxt2ImgPayload();
+        await tauriInvoke('webui_api_request', {
+          port: detectedWebUiPort,
+          method: 'POST',
+          endpoint: '/sdapi/v1/txt2img',
+          body: JSON.stringify(payload),
+          timeout_secs: 600
+        });
+        clearLivePreviewPanel();
+        pollLatestOutputImage(false);
+        setTimeout(() => pollLatestOutputImage(false), 800);
+      } catch (err) {
+        showToast(`生成失敗（請確認 WebUI 已啟動且參數包含 --api）：${err}`, 'warning');
+      } finally {
+        clearLivePreviewPanel();
+        genMode = 'idle';
+        updateGenerateButtonsUI();
+      }
+    }
+
+    async function handleRightGenButtonClick() {
+      if (!tauriInvoke) {
+        showToast('請在 Tauri 桌面執行環境中使用生圖功能', 'warning');
+        return;
+      }
+
+      if (genMode === 'normal' || genMode === 'infinite') {
+        try {
+          await tauriInvoke('webui_api_request', {
+            port: detectedWebUiPort,
+            method: 'POST',
+            endpoint: '/sdapi/v1/skip',
+            body: null,
+            timeout_secs: 10
+          });
+          showToast('已跳過當前圖片', 'info');
+        } catch (err) {
+          showToast(`跳過失敗：${err}`, 'warning');
+        }
+        return;
+      }
+
+      genMode = 'infinite';
+      infiniteLoopStopRequested = false;
+      updateGenerateButtonsUI();
+      saveGenFormState();
+      showToast('已進入無限生成模式（點擊「停止生成」可結束循環）', 'info');
+
+      while (!infiniteLoopStopRequested && genMode === 'infinite') {
+        try {
+          const payload = buildTxt2ImgPayload();
+          await tauriInvoke('webui_api_request', {
+            port: detectedWebUiPort,
+            method: 'POST',
+            endpoint: '/sdapi/v1/txt2img',
+            body: JSON.stringify(payload),
+            timeout_secs: 600
+          });
+          clearLivePreviewPanel();
+          pollLatestOutputImage(false);
+          setTimeout(() => pollLatestOutputImage(false), 600);
+        } catch (err) {
+          if (!infiniteLoopStopRequested) {
+            showToast(`無限生成已中止：${err}`, 'warning');
+          }
+          break;
+        }
+      }
+
+      clearLivePreviewPanel();
+      genMode = 'idle';
+      infiniteLoopStopRequested = false;
+      updateGenerateButtonsUI();
+    }
+
+    // ==================== 動態高度分頁計算（填滿才換頁） ====================
+    function calcDynamicPageSize(containerId, itemHeightPx, fallbackCount, subtractPx = 0) {
+      const el = document.getElementById(containerId);
+      if (!el) return fallbackCount;
+      const avail = el.clientHeight - subtractPx;
+      if (!avail || avail < itemHeightPx) return fallbackCount;
+      return Math.max(1, Math.floor(avail / itemHeightPx));
+    }
+
+    function getPresetsPerPage() {
+      return calcDynamicPageSize('config-presets-card-list', 66, 8);
+    }
+
+    function getFoldersPerPage() {
+      return calcDynamicPageSize('model-folder-sidebar', 36, 16);
+    }
+
+    function getWildcardsPerPage() {
+      return calcDynamicPageSize('wildcard-tree', 36, 16);
+    }
+
+    function getExtensionsPerPage() {
+      return calcDynamicPageSize('extensions-table-wrap', 41, 14, 37);
+    }
+
+    const MAX_CONSOLE_HISTORY_LINES = 1000;
+
+    // ==================== Toast 通知 ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'border-blue-500/50 bg-[#131929] text-blue-100',
+        success: 'border-emerald-500/50 bg-[#11221d] text-emerald-100',
+        warning: 'border-amber-500/50 bg-[#241c11] text-amber-100'
+      };
+      const icons = { info: 'info', success: 'check-circle-2', warning: 'alert-circle' };
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium transition-all duration-200 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span class="leading-snug break-all">${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 220);
+      }, 3200);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+      showToast(`已複製：<code class="font-mono text-amber-300">${escapeHtml(text.slice(0, 80))}</code>`, 'success');
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ==================== 導航分頁切換 ====================
+    function switchTab(tabId) {
+      currentTab = tabId;
+      ['launch', 'profiles', 'models', 'extensions', 'settings'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        if (sec) {
+          sec.classList.add('hidden');
+          sec.classList.remove('flex', 'grid');
+        }
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (navBtn) {
+          navBtn.classList.remove('active');
+          const icon = navBtn.querySelector('svg');
+          if (icon) icon.classList.remove('accent-text');
+        }
+      });
+
+      const targetSec = document.getElementById(`tab-${tabId}`);
+      if (targetSec) {
+        targetSec.classList.remove('hidden');
+        if (tabId === 'launch') {
+          targetSec.classList.add('grid');
+        } else {
+          targetSec.classList.add('flex');
+        }
+      }
+      const activeNav = document.getElementById(`nav-${tabId}`);
+      if (activeNav) {
+        activeNav.classList.add('active');
+        const icon = activeNav.querySelector('svg');
+        if (icon) icon.classList.add('accent-text');
+      }
+
+      requestAnimationFrame(() => {
+        if (tabId === 'profiles') renderConfigPresetsUI();
+        else if (tabId === 'models') {
+          renderModelFolderSidebar();
+          renderWildcardTree(false);
+        }
+        else if (tabId === 'extensions') renderExtensions();
+      });
+    }
+
+    function switchProfileSubTab(subId) {
+      const pEl = document.getElementById('prof-subtab-presets');
+      const cEl = document.getElementById('prof-subtab-cli');
+      const pBtn = document.getElementById('prof-subbtn-presets');
+      const cBtn = document.getElementById('prof-subbtn-cli');
+
+      if (subId === 'presets') {
+        pEl.classList.remove('hidden'); pEl.classList.add('grid');
+        cEl.classList.add('hidden'); cEl.classList.remove('flex');
+        pBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold accent-bg text-white transition';
+        cBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        requestAnimationFrame(() => renderConfigPresetsUI());
+      } else {
+        pEl.classList.add('hidden'); pEl.classList.remove('grid');
+        cEl.classList.remove('hidden'); cEl.classList.add('flex');
+        cBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold accent-bg text-white transition';
+        pBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        renderCliArgPills();
+      }
+    }
+
+    function switchSubTab(subId) {
+      const mEl = document.getElementById('subtab-models-lib');
+      const wEl = document.getElementById('subtab-wildcards-editor');
+      const mBtn = document.getElementById('subtab-btn-models-lib');
+      const wBtn = document.getElementById('subtab-btn-wildcards-editor');
+
+      if (subId === 'models-lib') {
+        mEl.classList.remove('hidden'); mEl.classList.add('grid');
+        wEl.classList.add('hidden'); wEl.classList.remove('grid');
+        mBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold accent-bg text-white transition';
+        wBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        requestAnimationFrame(() => renderModelFolderSidebar());
+      } else {
+        mEl.classList.add('hidden'); mEl.classList.remove('grid');
+        wEl.classList.remove('hidden'); wEl.classList.add('grid');
+        wBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold accent-bg text-white transition';
+        mBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        requestAnimationFrame(() => renderWildcardTree(false));
+      }
+    }
+
+    // ==================== 雙色 HEX 漸層主題 ====================
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return `rgba(59, 130, 246, ${alpha})`;
+      const r = parseInt(clean.substring(0, 2), 16);
+      const g = parseInt(clean.substring(2, 4), 16);
+      const b = parseInt(clean.substring(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function mixHexColors(hex1, hex2) {
+      const c1 = hex1.replace('#', '');
+      const c2 = hex2.replace('#', '');
+      if (c1.length !== 6 || c2.length !== 6) return '#4f74f4';
+      const r = Math.round((parseInt(c1.substring(0, 2), 16) + parseInt(c2.substring(0, 2), 16)) / 2);
+      const g = Math.round((parseInt(c1.substring(2, 4), 16) + parseInt(c2.substring(2, 4), 16)) / 2);
+      const b = Math.round((parseInt(c1.substring(4, 6), 16) + parseInt(c2.substring(4, 6), 16)) / 2);
+      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+    }
+
+    function applyThemeColors(c1, c2, save = true) {
+      const validHex = /^#[0-9a-fA-F]{6}$/;
+      const p1 = validHex.test(c1) ? c1.toLowerCase() : '#e27dfd';
+      const p2 = validHex.test(c2) ? c2.toLowerCase() : '#39c5bb';
+      const mid = mixHexColors(p1, p2);
+
+      document.documentElement.style.setProperty('--accent-primary', p1);
+      document.documentElement.style.setProperty('--accent-mid', mid);
+      document.documentElement.style.setProperty('--accent-secondary', p2);
+      document.documentElement.style.setProperty('--accent-glow', hexToRgba(p1, 0.28));
+      document.documentElement.style.setProperty('--accent-border', hexToRgba(p1, 0.55));
+      document.documentElement.style.setProperty('--accent-mid-border', hexToRgba(mid, 0.55));
+      document.documentElement.style.setProperty('--accent-secondary-border', hexToRgba(p2, 0.55));
+
+      const pk1 = document.getElementById('theme-color-1-picker');
+      const hx1 = document.getElementById('theme-color-1-hex');
+      const pk2 = document.getElementById('theme-color-2-picker');
+      const hx2 = document.getElementById('theme-color-2-hex');
+      if (pk1) pk1.value = p1;
+      if (hx1 && document.activeElement !== hx1) hx1.value = p1.toUpperCase();
+      if (pk2) pk2.value = p2;
+      if (hx2 && document.activeElement !== hx2) hx2.value = p2.toUpperCase();
+
+      if (save) {
+        localStorage.setItem('neoforge_theme_c1', p1);
+        localStorage.setItem('neoforge_theme_c2', p2);
+        persistAllSettings();
+      }
+    }
+
+    function onThemeColorInput(slot, val) {
+      const c1 = slot === 1 ? val : (document.getElementById('theme-color-1-picker')?.value || '#e27dfd');
+      const c2 = slot === 2 ? val : (document.getElementById('theme-color-2-picker')?.value || '#39c5bb');
+      applyThemeColors(c1, c2, true);
+    }
+
+    function onThemeHexTyped(slot, raw) {
+      let val = raw.trim();
+      if (!val.startsWith('#')) val = '#' + val;
+      if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+        const c1 = slot === 1 ? val : (document.getElementById('theme-color-1-picker')?.value || '#e27dfd');
+        const c2 = slot === 2 ? val : (document.getElementById('theme-color-2-picker')?.value || '#39c5bb');
+        applyThemeColors(c1, c2, true);
+      }
+    }
+
+    function applyPresetGradient(c1, c2) {
+      applyThemeColors(c1, c2, true);
+      showToast(`已套用漸層主題：${c1.toUpperCase()} → ${c2.toUpperCase()}`, 'success');
+    }
+
+    // ==================== 路徑偵測與開啟目錄 ====================
+    function updateResolvedPathLabels() {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v || '-'; };
+      setVal('input-path-bat', mappedPaths.bat_path);
+      setVal('input-path-models', mappedPaths.models_dir);
+      setVal('input-path-ext', mappedPaths.extensions_dir);
+      setVal('input-path-presets', mappedPaths.config_presets_file);
+      setVal('input-path-wc', mappedPaths.wildcards_dir);
+      setVal('input-path-out', mappedPaths.outputs_dir);
+      setTxt('cli-bat-path-label', mappedPaths.bat_path || 'webui-user.bat');
+      const rootFolder = (mappedPaths.root_dir || '').split(/[\\/]/).filter(Boolean).pop();
+      setTxt('banner-root-dir', rootFolder ? `📁 ${rootFolder}` : '點擊直開目錄');
+    }
+
+    async function syncAllDataFromCurrentPaths() {
+      updateResolvedPathLabels();
+      await Promise.all([
+        loadRealConfigPresets(false),
+        loadRealCommandlineArgs(false),
+        scanRealModelsFromDisk(),
+        scanRealWildcardsFromDisk(),
+        scanRealExtensionsFromDisk(),
+        initPreviewAndPhotoBrowser(),
+        loadPromptsFromUiConfig(false)
+      ]);
+      populateCheckpointsFromLocal();
+      await setupOutputFolderWatcher();
+    }
+
+    async function browseCustomPath(key, isFile) {
+      if (!tauriInvoke) { showToast('請在 Tauri 桌面環境中使用原生選擇器', 'warning'); return; }
+      const titles = {
+        bat_path: '請選擇 WebUI 啟動批次檔 (webui-user.bat)',
+        models_dir: '請選擇模型庫 (models) 資料夾',
+        extensions_dir: '請選擇擴充套件 (extensions) 資料夾',
+        config_presets_file: '請選擇預設集設定檔 (config-txt2img.json)',
+        wildcards_dir: '請選擇 Wildcards 詞庫資料夾',
+        outputs_dir: '請選擇輸出圖庫資料夾'
+      };
+      const filters = {
+        bat_path: '批次檔 (*.bat;*.cmd)|*.bat;*.cmd|所有檔案 (*.*)|*.*',
+        config_presets_file: 'JSON 設定檔 (*.json)|*.json|所有檔案 (*.*)|*.*'
+      };
+      const currentVal = (mappedPaths[key] || '').trim();
+      const initialDir = isFile
+        ? (currentVal.replace(/[\\/][^\\/]+$/, '') || mappedPaths.root_dir || '')
+        : (currentVal || mappedPaths.root_dir || '');
+
+      try {
+        const picked = isFile
+          ? await tauriInvoke('pick_file_path', {
+              title: titles[key] || '請選擇檔案',
+              filter: filters[key] || '所有檔案 (*.*)|*.*',
+              initialDir
+            })
+          : await tauriInvoke('pick_folder_path', {
+              title: titles[key] || '請選擇資料夾',
+              initialDir
+            });
+
+        if (picked) {
+          mappedPaths[key] = picked;
+          if (key === 'outputs_dir') lastKnownImagePath = '';
+          await persistAllSettings();
+          await syncAllDataFromCurrentPaths();
+          showToast(`已更新路徑：${picked}`, 'success');
+        }
+      } catch (err) {
+        showToast(`選擇路徑失敗：${err}`, 'warning');
+      }
+    }
+
+    async function applyManualPaths(notify = true) {
+      const readVal = (id) => (document.getElementById(id)?.value || '').trim().replace(/^"|"$/g, '');
+      const prevOut = mappedPaths.outputs_dir;
+      mappedPaths.root_dir = readVal('settings-root-path');
+      mappedPaths.bat_path = readVal('input-path-bat');
+      mappedPaths.models_dir = readVal('input-path-models');
+      mappedPaths.extensions_dir = readVal('input-path-ext');
+      mappedPaths.config_presets_file = readVal('input-path-presets');
+      mappedPaths.wildcards_dir = readVal('input-path-wc');
+      mappedPaths.outputs_dir = readVal('input-path-out');
+
+      if (mappedPaths.outputs_dir !== prevOut) {
+        lastKnownImagePath = '';
+      }
+      await persistAllSettings();
+      await syncAllDataFromCurrentPaths();
+      if (notify) showToast('已套用並儲存所有自訂檔案與目錄路徑！', 'success');
+    }
+
+    async function pickRootFolderNative() {
+      if (!tauriInvoke) { showToast('請在 Tauri 桌面環境中使用原生目錄選擇器', 'warning'); return; }
+      try {
+        const picked = await tauriInvoke('pick_root_folder');
+        if (picked) {
+          document.getElementById('settings-root-path').value = picked;
+          await resolveAndSyncPaths(true);
+        }
+      } catch (err) {
+        showToast(`開啟資料夾對話框失敗：${err}`, 'warning');
+      }
+    }
+
+    async function resolveAndSyncPaths(notify = false) {
+      const rootInput = (document.getElementById('settings-root-path')?.value || '').trim();
+      if (!rootInput) {
+        if (notify) showToast('請先輸入 Neo Forge 根目錄路徑', 'warning');
+        return;
+      }
+      if (!tauriInvoke) return;
+      try {
+        const resolved = await tauriInvoke('resolve_webui_paths', { rootDir: rootInput });
+        mappedPaths = { ...mappedPaths, ...resolved };
+        lastKnownImagePath = '';
+        await persistAllSettings();
+        await syncAllDataFromCurrentPaths();
+        if (notify) showToast('目錄偵測完成，已同步模型、詞庫、預設集與擴充套件！', 'success');
+      } catch (err) {
+        if (notify) showToast(`目錄偵測失敗：${err}`, 'warning');
+      }
+    }
+
+    async function openFolderRaw(path) {
+      if (!path) {
+        showToast('尚未設定目標目錄路徑', 'warning');
+        return;
+      }
+      if (!tauriInvoke) {
+        showToast(`目錄路徑：${path}`, 'info');
+        return;
+      }
+      try {
+        await tauriInvoke('open_folder', { path });
+      } catch (err) {
+        showToast(`開啟資料夾失敗：${err}`, 'warning');
+      }
+    }
+
+    // ==================== 最新圖片預覽與相片瀏覽器 ====================
+    function applyDisplayedPreviewImage(dataUrl, fileName, fullPath = '') {
+      lastSavedImageDataUrl = dataUrl;
+      lastSavedImageFileName = fileName;
+
+      const previewEl = document.getElementById('latest-image-preview');
+      const emptyEl = document.getElementById('latest-image-empty');
+      const fnEl = document.getElementById('latest-image-filename');
+      const titleEl = document.getElementById('preview-title-label');
+      if (previewEl) previewEl.style.backgroundImage = `url("${dataUrl}")`;
+      if (emptyEl) emptyEl.classList.add('hidden');
+      if (fnEl) fnEl.textContent = fileName;
+      if (titleEl) {
+        titleEl.textContent = previewSourceMode === 'custom' ? '自選圖片預覽' : '最新圖片預覽';
+      }
+
+      const setPrevEl = document.getElementById('settings-image-preview');
+      const setEmptyEl = document.getElementById('settings-image-empty');
+      const setLabelEl = document.getElementById('settings-banner-file-label');
+      if (setPrevEl) setPrevEl.style.backgroundImage = `url("${dataUrl}")`;
+      if (setEmptyEl) setEmptyEl.classList.add('hidden');
+      if (setLabelEl) setLabelEl.textContent = fileName;
+
+      if (fullPath) {
+        lastKnownImagePath = fullPath;
+      }
+    }
+
+    function updatePreviewModeButtonsUI() {
+      const autoBtn = document.getElementById('preview-mode-auto-btn');
+      const customBtn = document.getElementById('preview-mode-custom-btn');
+      const badgeEl = document.getElementById('settings-preview-badge');
+      const modeTitleEl = document.getElementById('settings-preview-mode-title');
+      const modeDescEl = document.getElementById('settings-preview-mode-desc');
+
+      if (previewSourceMode === 'custom') {
+        if (autoBtn) autoBtn.className = 'px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition';
+        if (customBtn) customBtn.className = 'px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white transition';
+        if (badgeEl) badgeEl.textContent = '自選鎖定';
+        if (modeTitleEl) {
+          modeTitleEl.className = 'text-[11px] text-amber-300 font-semibold flex items-center gap-1.5';
+          modeTitleEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>已鎖定自選照片</span>';
+        }
+        if (modeDescEl) {
+          modeDescEl.textContent = '目前顯示你指定的相片，新出圖不會覆蓋主畫面；切回「自動抓最新」即可恢復連動。';
+        }
+      } else {
+        if (autoBtn) autoBtn.className = 'px-2 py-0.5 rounded text-[10px] font-semibold accent-bg text-white transition';
+        if (customBtn) customBtn.className = 'px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition';
+        if (badgeEl) badgeEl.textContent = '自動最新';
+        if (modeTitleEl) {
+          modeTitleEl.className = 'text-[11px] text-emerald-400 font-semibold flex items-center gap-1.5';
+          modeTitleEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>自動監看最新出圖</span>';
+        }
+        if (modeDescEl) {
+          modeDescEl.textContent = '偵測到輸出資料夾有新圖時自動更新；亦可點擊下方相片瀏覽器切換為「自選照片」。';
+        }
+      }
+    }
+
+    async function setPreviewSourceMode(mode, notify = true) {
+      previewSourceMode = mode;
+      localStorage.setItem('neoforge_preview_mode', mode);
+      await persistAllSettings();
+      updatePreviewModeButtonsUI();
+      await setupOutputFolderWatcher();
+
+      if (mode === 'custom') {
+        if (customPreviewImagePath) {
+          await applyCustomImageFromPath(customPreviewImagePath, false);
+        } else if (galleryImagePaths.length > 0) {
+          await applyCustomImageFromPath(galleryImagePaths[0], false);
+        }
+        if (notify) showToast('已切換為「自選照片」模式', 'info');
+      } else {
+        lastKnownImagePath = '';
+        await pollLatestOutputImage(false);
+        if (notify) showToast('已切回「自動抓最新」模式', 'success');
+      }
+      renderPhotoBrowserPage();
+    }
+
+    async function applyCustomImageFromPath(imagePath, notify = true) {
+      if (!tauriInvoke || !imagePath) return;
+      try {
+        let dataUrl = galleryThumbCache.get(imagePath);
+        if (!dataUrl) {
+          dataUrl = await tauriInvoke('read_image_base64', { imagePath });
+          if (!dataUrl || dataUrl.length < 128) return;
+          galleryThumbCache.set(imagePath, dataUrl);
+        }
+        customPreviewImagePath = imagePath;
+        previewSourceMode = 'custom';
+        localStorage.setItem('neoforge_custom_preview_path', imagePath);
+        localStorage.setItem('neoforge_preview_mode', 'custom');
+        await persistAllSettings();
+
+        const fileName = imagePath.split(/[\\/]/).pop();
+        updatePreviewModeButtonsUI();
+        applyDisplayedPreviewImage(dataUrl, fileName, imagePath);
+        renderPhotoBrowserPage();
+        if (notify) showToast(`已套用自選照片：${fileName}`, 'success');
+      } catch (err) {
+        if (notify) showToast(`載入自選圖片失敗：${err}`, 'warning');
+      }
+    }
+
+    async function pickCustomPreviewImage() {
+      if (!tauriInvoke) {
+        showToast('請在 Tauri 桌面環境中使用原生圖片選擇器', 'warning');
+        return;
+      }
+      try {
+        const picked = await tauriInvoke('pick_file_path', {
+          title: '選擇要顯示在主畫面的預覽圖片',
+          filter: '圖片檔案 (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp|所有檔案 (*.*)|*.*',
+          initialDir: mappedPaths.outputs_dir || mappedPaths.root_dir || ''
+        });
+        if (picked) {
+          await applyCustomImageFromPath(picked, true);
+        }
+      } catch (err) {
+        showToast(`開啟圖片選擇視窗失敗：${err}`, 'warning');
+      }
+    }
+
+    async function setupOutputFolderWatcher() {
+      if (!tauriInvoke) return;
+      const badge = document.getElementById('banner-watch-badge');
+      if (previewSourceMode === 'custom') {
+        try { await tauriInvoke('stop_output_watcher'); } catch (_) {}
+        if (badge) badge.textContent = '自選照片鎖定中';
+        return;
+      }
+      if (!dynamicBannerEnabled || !mappedPaths.outputs_dir) {
+        try { await tauriInvoke('stop_output_watcher'); } catch (_) {}
+        if (badge) badge.textContent = '監看已暫停';
+        return;
+      }
+      try {
+        await tauriInvoke('watch_output_folder', { outputsDir: mappedPaths.outputs_dir });
+        if (badge) badge.textContent = '事件監看中';
+      } catch (_) {}
+    }
+
+    function toggleDynamicBanner(enabled) {
+      dynamicBannerEnabled = enabled;
+      localStorage.setItem('neoforge_watch_enabled', enabled ? '1' : '0');
+      setupOutputFolderWatcher();
+      showToast(enabled ? '已開啟輸出資料夾異動監看（有新圖才刷新）' : '已暫停自動監看最新圖片', 'info');
+    }
+
+    async function pollLatestOutputImage(forceToast = false) {
+      if (!tauriInvoke || !mappedPaths.outputs_dir || isScanningImage) return;
+      if (previewSourceMode === 'custom' && !forceToast) return;
+      isScanningImage = true;
+      try {
+        const latestPath = await tauriInvoke('get_latest_output_image', { outputsDir: mappedPaths.outputs_dir });
+        if (!latestPath) {
+          if (forceToast) showToast('輸出資料夾內尚未找到圖片檔案', 'info');
+          return;
+        }
+        if (latestPath !== lastKnownImagePath || forceToast) {
+          if (previewSourceMode === 'custom' && forceToast) {
+            previewSourceMode = 'auto';
+            localStorage.setItem('neoforge_preview_mode', 'auto');
+            await persistAllSettings();
+            updatePreviewModeButtonsUI();
+            await setupOutputFolderWatcher();
+          }
+          let dataUrl = galleryThumbCache.get(latestPath);
+          if (!dataUrl) {
+            dataUrl = await tauriInvoke('read_image_base64', { imagePath: latestPath });
+            if (!dataUrl || dataUrl.length < 128) return;
+            galleryThumbCache.set(latestPath, dataUrl);
+          }
+          const fileName = latestPath.split(/[\\/]/).pop();
+          applyDisplayedPreviewImage(dataUrl, fileName, latestPath);
+          await loadPhotoBrowserList(false);
+
+          if (forceToast) showToast(`已載入最新輸出圖片：${fileName}`, 'success');
+        }
+      } catch (err) {
+        if (forceToast) showToast(`讀取最新圖片失敗：${err}`, 'warning');
+      } finally {
+        isScanningImage = false;
+      }
+    }
+
+    async function loadPhotoBrowserList(resetPage = true) {
+      if (!tauriInvoke || !mappedPaths.outputs_dir) return;
+      try {
+        galleryImagePaths = await tauriInvoke('list_output_images', { outputsDir: mappedPaths.outputs_dir });
+        if (resetPage) galleryCurrentPage = 1;
+        await renderPhotoBrowserPage();
+      } catch (_) {}
+    }
+
+    async function refreshSettingsPreviewAndGallery() {
+      await loadPhotoBrowserList(true);
+      if (previewSourceMode === 'auto') {
+        lastKnownImagePath = '';
+        await pollLatestOutputImage(true);
+      } else {
+        showToast(`已重新整理相片瀏覽器（共 ${galleryImagePaths.length} 張）`, 'success');
+      }
+    }
+
+    function changePhotoBrowserPage(delta) {
+      const totalPages = Math.max(1, Math.ceil(galleryImagePaths.length / GALLERY_PER_PAGE));
+      galleryCurrentPage = Math.min(totalPages, Math.max(1, galleryCurrentPage + delta));
+      renderPhotoBrowserPage();
+    }
+
+    async function renderPhotoBrowserPage() {
+      const grid = document.getElementById('photo-browser-grid');
+      const infoEl = document.getElementById('photo-browser-page-info');
+      const prevBtn = document.getElementById('photo-prev-btn');
+      const nextBtn = document.getElementById('photo-next-btn');
+      if (!grid) return;
+
+      const total = galleryImagePaths.length;
+      const totalPages = Math.max(1, Math.ceil(total / GALLERY_PER_PAGE));
+      if (galleryCurrentPage > totalPages) galleryCurrentPage = totalPages;
+
+      if (infoEl) infoEl.textContent = total > 0 ? `${galleryCurrentPage}/${totalPages} 頁 (${total}張)` : '0 張';
+      if (prevBtn) prevBtn.disabled = galleryCurrentPage <= 1;
+      if (nextBtn) nextBtn.disabled = galleryCurrentPage >= totalPages;
+
+      if (total === 0) {
+        grid.innerHTML = '<div class="w-full h-full rounded-xl bg-black border border-slate-800 flex items-center justify-center text-[11px] text-slate-500">輸出資料夾內尚未偵測到圖片</div>';
+        return;
+      }
+
+      const start = (galleryCurrentPage - 1) * GALLERY_PER_PAGE;
+      const pagePaths = galleryImagePaths.slice(start, start + GALLERY_PER_PAGE);
+
+      await Promise.all(pagePaths.map(async (p) => {
+        if (!galleryThumbCache.has(p) && tauriInvoke) {
+          try {
+            const url = await tauriInvoke('read_image_base64', { imagePath: p });
+            if (url && url.length >= 128) {
+              galleryThumbCache.set(p, url);
+            }
+          } catch (_) {}
+        }
+      }));
+
+      const p = pagePaths[0];
+      const thumbUrl = galleryThumbCache.get(p) || '';
+      const fname = p.split(/[\\/]/).pop() || '';
+      const isSelected = (previewSourceMode === 'custom' && customPreviewImagePath === p)
+        || (previewSourceMode === 'auto' && lastKnownImagePath === p);
+
+      grid.innerHTML = `
+        <button onclick="applyCustomImageFromPath('${escapeHtml(p).replace(/\\/g, '\\\\')}', true)" title="點擊套用至主畫面：${escapeHtml(fname)}" class="relative h-full w-full rounded-xl bg-black border overflow-hidden group transition flex items-center justify-center p-1.5 ${
+          isSelected ? 'border-emerald-400 ring-1 ring-emerald-400/60' : 'border-slate-800 hover:border-blue-500/70'
+        }">
+          ${thumbUrl
+            ? `<img src="${thumbUrl}" alt="${escapeHtml(fname)}" class="w-full h-full object-contain transition-transform duration-150" />`
+            : `<span class="text-xs text-slate-500 font-mono">載入圖片中...</span>`
+          }
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] font-mono">
+            <span class="text-slate-200 truncate">${escapeHtml(fname)}</span>
+            <span class="text-emerald-300 shrink-0">${isSelected ? '★ 目前套用中' : '點擊套用至主畫面'}</span>
+          </div>
+        </button>
+      `;
+    }
+
+    async function initPreviewAndPhotoBrowser() {
+      updatePreviewModeButtonsUI();
+      await loadPhotoBrowserList(true);
+      if (previewSourceMode === 'custom' && customPreviewImagePath) {
+        await applyCustomImageFromPath(customPreviewImagePath, false);
+      } else {
+        await pollLatestOutputImage(false);
+      }
+    }
+
+    function openMappedFolder(key) {
+      const map = {
+        models: mappedPaths.models_dir,
+        wildcards: mappedPaths.wildcards_dir,
+        outputs: mappedPaths.outputs_dir,
+        extensions: mappedPaths.extensions_dir
+      };
+      openFolderRaw(map[key]);
+    }
+
+    function openSubModelFolder(sub) {
+      if (!mappedPaths.models_dir) { showToast('請先於系統設定偵測目錄', 'warning'); return; }
+      openFolderRaw(`${mappedPaths.models_dir}\\${sub}`);
+    }
+
+    function openRootSubFolder(sub) {
+      if (!mappedPaths.models_dir) { showToast('請先於系統設定偵測目錄', 'warning'); return; }
+      const base = mappedPaths.models_dir.replace(/[\\/]models$/i, '');
+      openFolderRaw(`${base}\\${sub}`);
+    }
+
+    function openConfigPresetsFolder() {
+      if (!mappedPaths.config_presets_file) { showToast('尚未偵測到 Config-Presets 路徑', 'warning'); return; }
+      const dir = mappedPaths.config_presets_file.replace(/[\\/][^\\/]+$/, '');
+      openFolderRaw(dir);
+    }
+
+    // ==================== 內嵌控制台與 WebUI 啟動/停止/開啟/重新整理 ====================
+    function appendConsoleLog(text, colorClass = 'text-slate-300') {
+      const box = document.getElementById('console-output');
+      if (!box) return;
+      const wasNearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 32;
+
+      const line = document.createElement('div');
+      line.className = `${colorClass} break-all`;
+      line.textContent = text;
+      box.appendChild(line);
+
+      while (box.children.length > MAX_CONSOLE_HISTORY_LINES) {
+        box.removeChild(box.firstChild);
+      }
+
+      if (wasNearBottom) {
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    function clearLogs() {
+      const box = document.getElementById('console-output');
+      if (box) box.innerHTML = '<div class="text-slate-500 truncate">[Console] 日誌已清除。</div>';
+    }
+
+    function setWebUIStoppedUI() {
+      isRunning = false;
+      isStarting = false;
+      checkpointsSyncedOnce = false;
+      infiniteLoopStopRequested = true;
+      genMode = 'idle';
+      updateGenerateButtonsUI();
+
+      document.getElementById('status-dot').className = 'w-3 h-3 rounded-full bg-slate-500 shrink-0';
+      document.getElementById('status-text').textContent = '狀態：已停止';
+      document.getElementById('status-subtext').textContent = 'Port: 7860 (Closed)';
+
+      const openBtn = document.getElementById('btn-open-webui');
+      if (openBtn) {
+        openBtn.classList.add('hidden');
+        openBtn.classList.remove('flex');
+      }
+      const reloadBtn = document.getElementById('btn-reload-webui');
+      if (reloadBtn) {
+        reloadBtn.classList.add('hidden');
+        reloadBtn.classList.remove('flex');
+      }
+
+      const btn = document.getElementById('btn-launch-toggle');
+      btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white accent-gradient accent-shadow hover:opacity-95 transition flex items-center justify-center gap-1 cursor-pointer truncate';
+      btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>一鍵啟動 WebUI</span>';
+      lucide.createIcons();
+    }
+
+    function setWebUIRunningUI() {
+      isRunning = true;
+      isStarting = false;
+      document.getElementById('status-dot').className = 'w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0';
+      document.getElementById('status-text').textContent = '狀態：執行中 (Ready)';
+      document.getElementById('status-subtext').textContent = `http://127.0.0.1:${detectedWebUiPort}`;
+
+      const openBtn = document.getElementById('btn-open-webui');
+      if (openBtn) {
+        openBtn.classList.remove('hidden');
+        openBtn.classList.add('flex');
+      }
+      const reloadBtn = document.getElementById('btn-reload-webui');
+      if (reloadBtn) {
+        reloadBtn.classList.remove('hidden');
+        reloadBtn.classList.add('flex');
+      }
+
+      const btn = document.getElementById('btn-launch-toggle');
+      btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1 cursor-pointer truncate';
+      btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>停止服務</span>';
+      lucide.createIcons();
+
+      if (!checkpointsSyncedOnce) {
+        refreshWebUiCheckpoints(false);
+      }
+    }
+
+    async function toggleWebUIService() {
+      if (!tauriInvoke) { showToast('請於 Tauri 桌面執行環境操作', 'warning'); return; }
+      if (!isRunning && !isStarting) {
+        if (!mappedPaths.bat_path) {
+          showToast('尚未偵測到 webui-user.bat，請先至「系統設定」選擇根目錄', 'warning');
+          switchTab('settings');
+          return;
+        }
+        isStarting = true;
+        autoOpenedBrowserThisRun = false;
+        const args = (document.getElementById('launch-args-input')?.value || '').trim();
+        const hideWindow = document.getElementById('setting-no-window')?.checked ?? true;
+
+        document.getElementById('status-dot').className = 'w-3 h-3 rounded-full bg-amber-400 animate-ping shrink-0';
+        document.getElementById('status-text').textContent = '狀態：正在啟動中...';
+        document.getElementById('status-subtext').textContent = 'Launching WebUI...';
+
+        const openBtn = document.getElementById('btn-open-webui');
+        if (openBtn) {
+          openBtn.classList.add('hidden');
+          openBtn.classList.remove('flex');
+        }
+        const reloadBtn = document.getElementById('btn-reload-webui');
+        if (reloadBtn) {
+          reloadBtn.classList.add('hidden');
+          reloadBtn.classList.remove('flex');
+        }
+
+        const btn = document.getElementById('btn-launch-toggle');
+        btn.className = 'flex-1 h-full px-2 rounded-2xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1 cursor-pointer truncate';
+        btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current shrink-0"></i><span>中止啟動</span>';
+        lucide.createIcons();
+
+        appendConsoleLog(`> 啟動 ${mappedPaths.bat_path} ${args}`, 'text-amber-300');
+        try {
+          await tauriInvoke('start_webui', { batPath: mappedPaths.bat_path, args, hideWindow });
+          showToast('已送出啟動指令（外部 CMD 視窗已隱藏）', 'info');
+        } catch (err) {
+          setWebUIStoppedUI();
+          appendConsoleLog(`[Error] ${err}`, 'text-rose-400');
+          showToast(`啟動失敗：${err}`, 'warning');
+        }
+      } else {
+        try {
+          const msg = await tauriInvoke('stop_webui');
+          setWebUIStoppedUI();
+          appendConsoleLog(`[Stop] ${msg}`, 'text-rose-400');
+          showToast(msg, 'warning');
+        } catch (err) {
+          showToast(`停止失敗：${err}`, 'warning');
+        }
+      }
+    }
+
+    async function openWebUIBrowser() {
+      if (!tauriInvoke) return;
+      try {
+        await tauriInvoke('open_url', { url: `http://127.0.0.1:${detectedWebUiPort}` });
+      } catch (err) {
+        showToast(`開啟瀏覽器失敗：${err}`, 'warning');
+      }
+    }
+
+    async function reloadWebUIPage() {
+      if (!tauriInvoke) return;
+      try {
+        await refreshWebUiCheckpoints(false);
+        await loadPromptsFromUiConfig(false);
+        await tauriInvoke('open_url', { url: `http://127.0.0.1:${detectedWebUiPort}/?reload=${Date.now()}` });
+        showToast('已重新開啟並重載 WebUI 網頁介面', 'success');
+      } catch (err) {
+        showToast(`重新整理網頁失敗：${err}`, 'warning');
+      }
+    }
+
+    // ==================== 即時生成過程預覽 (/sdapi/v1/progress 標準安全輪詢) ====================
+    function guessBase64ImageMime(b64) {
+      if (!b64) return 'image/png';
+      if (b64.startsWith('/9j/')) return 'image/jpeg';
+      if (b64.startsWith('UklGR')) return 'image/webp';
+      return 'image/png';
+    }
+
+    async function pollWebUiLiveProgress() {
+      if (!tauriInvoke || isPollingLiveProgress) {
+        setTimeout(pollWebUiLiveProgress, 1500);
+        return;
+      }
+      isPollingLiveProgress = true;
+      let nextDelay = 1500;
+
+      try {
+        const rawJson = await tauriInvoke('fetch_webui_progress', {
+          port: detectedWebUiPort,
+          idLivePreview: lastLivePreviewId
+        });
+
+        if (rawJson) {
+          if (!isRunning && !isStarting) {
+            setWebUIRunningUI();
+          }
+
+          const data = JSON.parse(rawJson);
+          const isInternalFormat = ('active' in data) || ('live_preview' in data);
+
+          let active = false;
+          let progress = Number(data.progress || 0);
+          let eta = Number(isInternalFormat ? (data.eta || 0) : (data.eta_relative || 0));
+          let stepText = '';
+          let statusLabel = 'WebUI 採樣運算中...';
+          let previewDataUrl = '';
+
+          if (isInternalFormat) {
+            active = Boolean(data.active || data.queued);
+            if (typeof data.id_live_preview === 'number' && data.id_live_preview >= 0) {
+              lastLivePreviewId = data.id_live_preview;
+            }
+            if (data.live_preview) {
+              previewDataUrl = data.live_preview.startsWith('data:')
+                ? data.live_preview
+                : `data:${guessBase64ImageMime(data.live_preview)};base64,${data.live_preview}`;
+            }
+            const rawInfo = String(data.textinfo || '').replace(/<[^>]+>/g, ' ').trim();
+            const stepMatch = rawInfo.match(/(\d+\s*\/\s*\d+)/);
+            stepText = stepMatch ? `Step ${stepMatch[1].replace(/\s+/g, '')}` : (rawInfo.slice(0, 28) || '採樣中...');
+            if (data.queued && !data.active) statusLabel = '排隊等待中...';
+          } else {
+            const state = data.state || {};
+            const steps = Number(state.sampling_steps || 0);
+            const step = Number(state.sampling_step || 0);
+            const jobCount = Number(state.job_count || 0);
+            active = jobCount > 0 || (progress > 0 && progress < 0.999);
+            stepText = steps > 0 ? `Step ${step} / ${steps}` : '準備中...';
+            if (state.job) statusLabel = String(state.job);
+            if (data.current_image) {
+              const mime = guessBase64ImageMime(data.current_image);
+              previewDataUrl = `data:${mime};base64,${data.current_image}`;
+            }
+          }
+
+          const titleEl = document.getElementById('live-preview-title');
+          const statusEl = document.getElementById('live-preview-status');
+          const overlayEl = document.getElementById('live-gen-overlay');
+          const liveImgEl = document.getElementById('live-preview-image');
+          const liveEmptyEl = document.getElementById('live-preview-empty');
+
+          if (active) {
+            isLiveGenerating = true;
+            nextDelay = 1000;
+            const pct = Math.min(100, Math.max(0, Math.round(progress * 100)));
+
+            if (previewDataUrl && liveImgEl) {
+              liveImgEl.style.backgroundImage = `url("${previewDataUrl}")`;
+              if (liveEmptyEl) liveEmptyEl.classList.add('hidden');
+            }
+            if (titleEl) {
+              titleEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping inline-block"></span><span>即時採樣預覽</span>';
+            }
+            if (statusEl) {
+              statusEl.textContent = statusLabel;
+              statusEl.className = 'text-[10px] font-mono text-amber-300 truncate max-w-[55%]';
+            }
+            if (overlayEl) overlayEl.classList.remove('hidden');
+            const pctEl = document.getElementById('live-gen-percent');
+            const stepEl = document.getElementById('live-gen-step');
+            const etaEl = document.getElementById('live-gen-eta');
+            const barEl = document.getElementById('live-gen-bar');
+            if (pctEl) pctEl.textContent = `生成中 ${pct}%`;
+            if (stepEl) stepEl.textContent = stepText;
+            if (etaEl) etaEl.textContent = eta > 0 ? `ETA ${eta.toFixed(1)}s` : '完成中...';
+            if (barEl) barEl.style.width = `${pct}%`;
+          } else {
+            if (isLiveGenerating || (liveImgEl && liveImgEl.style.backgroundImage)) {
+              clearLivePreviewPanel();
+              pollLatestOutputImage(false);
+              setTimeout(() => pollLatestOutputImage(false), 800);
+              setTimeout(() => pollLatestOutputImage(false), 2000);
+            }
+          }
+        }
+      } catch (_) {
+      } finally {
+        isPollingLiveProgress = false;
+        setTimeout(pollWebUiLiveProgress, nextDelay);
+      }
+    }
+
+    // ==================== Config-Presets 雙模式讀取、寫入 WebUI 與動態填滿分頁 ====================
+    function updatePresetModeButtonsUI() {
+      ['settings-mode', 'prof-mode'].forEach(prefix => {
+        const tBtn = document.getElementById(`${prefix}-txt2img`);
+        const iBtn = document.getElementById(`${prefix}-img2img`);
+        if (!tBtn || !iBtn) return;
+        const pad = prefix === 'prof-mode' ? 'px-2.5 py-1 text-[11px]' : 'px-2 py-0.5 text-[10px]';
+        if (currentPresetMode === 'txt2img') {
+          tBtn.className = `${pad} rounded font-semibold accent-bg text-white`;
+          iBtn.className = `${pad} rounded font-semibold text-slate-400 hover:text-white`;
+        } else {
+          iBtn.className = `${pad} rounded font-semibold accent-bg text-white`;
+          tBtn.className = `${pad} rounded font-semibold text-slate-400 hover:text-white`;
+        }
+      });
+    }
+
+    async function syncPresetToWebUiConfig(key, notify = false) {
+      const curObj = configPresetsMap[currentPresetMode] || {};
+      const presetData = curObj[key];
+      if (!presetData) return;
+
+      const p = currentPresetMode;
+      const w = presetData[`${p}_width`] || presetData.txt2img_width;
+      const h = presetData[`${p}_height`] || presetData.txt2img_height;
+      if (w && document.getElementById('gen-width')) document.getElementById('gen-width').value = w;
+      if (h && document.getElementById('gen-height')) document.getElementById('gen-height').value = h;
+      if (typeof presetData.txt2img_enable_hr === 'boolean' && document.getElementById('gen-enable-hr')) {
+        document.getElementById('gen-enable-hr').checked = presetData.txt2img_enable_hr;
+        toggleHiresInputs(presetData.txt2img_enable_hr);
+      }
+      if (presetData.txt2img_hr_upscaler && document.getElementById('gen-hr-upscaler')) {
+        document.getElementById('gen-hr-upscaler').value = presetData.txt2img_hr_upscaler;
+      }
+      if (presetData.txt2img_hr_second_pass_steps !== undefined) {
+        syncHrField('steps', presetData.txt2img_hr_second_pass_steps, false);
+      }
+      if (presetData.txt2img_hr_scale !== undefined) {
+        syncHrField('scale', presetData.txt2img_hr_scale, false);
+      }
+      saveGenFormState();
+
+      if (tauriInvoke && mappedPaths.bat_path) {
+        try {
+          await tauriInvoke('apply_preset_to_webui_files', {
+            batPath: mappedPaths.bat_path,
+            mode: currentPresetMode,
+            presetName: key,
+            presetValuesJson: JSON.stringify(presetData)
+          });
+          if (notify) showToast(`已鎖定「${key}」並寫入 WebUI 設定（重整或啟動網頁即自動套用）`, 'success');
+        } catch (err) {
+          if (notify) showToast(`寫入 ui-config.json 失敗：${err}`, 'warning');
+        }
+      }
+    }
+
+    async function loadRealConfigPresets(notify = false) {
+      if (!tauriInvoke || !mappedPaths.config_presets_file) return;
+      const txtPath = mappedPaths.config_presets_file;
+      const imgPath = txtPath.replace(/config-txt2img\.json$/i, 'config-img2img.json');
+
+      try {
+        const txtRaw = await tauriInvoke('read_text_file', { filePath: txtPath });
+        configPresetsMap.txt2img = JSON.parse(txtRaw);
+      } catch (_) {
+        configPresetsMap.txt2img = {};
+      }
+
+      try {
+        const imgRaw = await tauriInvoke('read_text_file', { filePath: imgPath });
+        configPresetsMap.img2img = JSON.parse(imgRaw);
+      } catch (_) {
+        configPresetsMap.img2img = {};
+      }
+
+      updatePresetModeButtonsUI();
+      const curObj = configPresetsMap[currentPresetMode] || {};
+      const keys = Object.keys(curObj);
+      const savedKey = localStorage.getItem(`neoforge_active_preset_${currentPresetMode}`) || '';
+
+      if (savedKey && keys.includes(savedKey)) {
+        activeConfigPresetKey = savedKey;
+      } else if (!keys.includes(activeConfigPresetKey)) {
+        activeConfigPresetKey = keys.includes('The best settings') ? 'The best settings' : (keys[0] || '');
+      }
+      inspectedConfigPresetKey = activeConfigPresetKey;
+      presetCurrentPage = 1;
+      renderConfigPresetsUI();
+      if (activeConfigPresetKey) {
+        await syncPresetToWebUiConfig(activeConfigPresetKey, false);
+      }
+      if (notify) showToast(`已載入 ${keys.length} 組 ${currentPresetMode} 預設集`, 'success');
+    }
+
+    function switchPresetMode(mode) {
+      currentPresetMode = mode;
+      localStorage.setItem('neoforge_preset_mode', mode);
+      updatePresetModeButtonsUI();
+
+      const keys = Object.keys(configPresetsMap[mode] || {});
+      const savedKey = localStorage.getItem(`neoforge_active_preset_${mode}`) || '';
+      if (savedKey && keys.includes(savedKey)) {
+        activeConfigPresetKey = savedKey;
+      } else {
+        activeConfigPresetKey = keys.includes('The best settings') ? 'The best settings' : (keys[0] || '');
+      }
+      inspectedConfigPresetKey = activeConfigPresetKey;
+      presetCurrentPage = 1;
+      renderConfigPresetsUI();
+    }
+
+    function parsePresetSummary(data) {
+      const p = currentPresetMode;
+      const w = data[`${p}_width`] || data.txt2img_width || data.img2img_width;
+      const h = data[`${p}_height`] || data.txt2img_height || data.img2img_height;
+      const res = (w && h) ? `${w}×${h}` : '維持預設';
+      const sampler = data[`${p}_sampling`] || data.txt2img_sampling || data.img2img_sampling || '預設採樣器';
+      const steps = data[`${p}_steps`] || data.txt2img_steps || data.img2img_steps || '';
+      const hasHr = data.txt2img_enable_hr === true || data['txt2img_hr-checkbox'] === true;
+      const hrText = hasHr ? `Hires ${data.txt2img_hr_scale || 2}x` : '無放大';
+      const cfg = data[`${p}_cfg_scale`] ?? data.txt2img_cfg_scale ?? data.img2img_cfg_scale;
+
+      const adSlots = [];
+      const suffixes = ['', '_2nd', '_3rd', '_4th', '_5th', '_6th', '_7th', '_8th'];
+      suffixes.forEach((suf, i) => {
+        const mk = `script_${p}_adetailer_ad_model${suf}`;
+        const ck = `script_${p}_adetailer_ad_confidence${suf}`;
+        const model = data[mk] || data[`script_txt2img_adetailer_ad_model${suf}`];
+        if (model && model !== 'None') {
+          adSlots.push({
+            label: `Slot ${i + 1}`,
+            model,
+            conf: data[ck] ?? data[`script_txt2img_adetailer_ad_confidence${suf}`] ?? 0.3
+          });
+        }
+      });
+      return { res, sampler, steps, hasHr, hrText, cfg, adSlots };
+    }
+
+    function changePresetPage(delta) {
+      const keys = Object.keys(configPresetsMap[currentPresetMode] || {});
+      const perPage = getPresetsPerPage();
+      const totalPages = Math.max(1, Math.ceil(keys.length / perPage));
+      presetCurrentPage = Math.min(totalPages, Math.max(1, presetCurrentPage + delta));
+      renderConfigPresetsUI();
+    }
+
+    function renderConfigPresetsUI() {
+      const curObj = configPresetsMap[currentPresetMode] || {};
+      const keys = Object.keys(curObj);
+      const orderedKeys = keys.includes('The best settings')
+        ? ['The best settings', ...keys.filter(k => k !== 'The best settings')]
+        : keys;
+
+      const quickSelect = document.getElementById('quick-config-preset-select');
+      const quickPills = document.getElementById('quick-preset-summary-pills');
+      const cardList = document.getElementById('config-presets-card-list');
+      const bannerPresetEl = document.getElementById('banner-active-preset');
+      if (bannerPresetEl) {
+        bannerPresetEl.textContent = activeConfigPresetKey
+          ? `預設集：${activeConfigPresetKey}`
+          : '預設集：尚未載入';
+      }
+
+      if (quickSelect) {
+        if (orderedKeys.length === 0) {
+          quickSelect.innerHTML = '<option value="">尚未載入預設集</option>';
+        } else {
+          quickSelect.innerHTML = orderedKeys.map(k =>
+            `<option value="${escapeHtml(k)}" ${k === activeConfigPresetKey ? 'selected' : ''}>${k === 'The best settings' ? '★ ' : ''}${escapeHtml(k)}</option>`
+          ).join('');
+        }
+      }
+
+      if (quickPills) {
+        if (!activeConfigPresetKey || !curObj[activeConfigPresetKey]) {
+          quickPills.innerHTML = '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400">無已選取的預設集</span>';
+        } else {
+          const s = parsePresetSummary(curObj[activeConfigPresetKey]);
+          quickPills.innerHTML = `
+            <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">${s.res}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">${escapeHtml(s.sampler)}${s.steps ? ' • ' + s.steps + 's' : ''}</span>
+            <span class="px-2 py-0.5 rounded ${s.hasHr ? 'bg-purple-500/20 text-purple-300' : 'bg-slate-800 text-slate-500'}">${s.hrText}</span>
+            ${s.adSlots.length > 0 ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">ADetailer ×${s.adSlots.length}</span>` : ''}
+          `;
+        }
+      }
+
+      const perPage = getPresetsPerPage();
+      const totalPages = Math.max(1, Math.ceil(orderedKeys.length / perPage));
+      if (presetCurrentPage > totalPages) presetCurrentPage = totalPages;
+      const start = (presetCurrentPage - 1) * perPage;
+      const pageKeys = orderedKeys.slice(start, start + perPage);
+
+      if (cardList) {
+        if (pageKeys.length === 0) {
+          cardList.innerHTML = '<div class="text-xs text-slate-500 py-8 text-center">尚未偵測到 JSON 預設集</div>';
+        } else {
+          cardList.innerHTML = pageKeys.map(k => {
+            const info = parsePresetSummary(curObj[k]);
+            const isInsp = k === inspectedConfigPresetKey;
+            const isAct = k === activeConfigPresetKey;
+            return `
+              <div onclick="inspectConfigPreset('${escapeHtml(k)}')" class="p-2.5 rounded-xl border cursor-pointer transition shrink-0 ${isInsp ? 'bg-blue-500/15 border-blue-500/70' : 'bg-[#10141f] border-slate-800 hover:border-slate-700'}">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-semibold text-slate-100 truncate">${k === 'The best settings' ? '★ ' : ''}${escapeHtml(k)}</div>
+                  ${isAct ? '<span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">預設</span>' : ''}
+                </div>
+                <div class="mt-1 flex items-center gap-1.5 text-[10px] font-mono text-slate-400 truncate">
+                  <span class="px-1.5 py-0.5 rounded bg-black/40 text-slate-300">${info.res}</span>
+                  ${info.steps ? `<span class="px-1.5 py-0.5 rounded bg-black/40 text-blue-300">${escapeHtml(info.sampler)} (${info.steps})</span>` : ''}
+                  ${info.adSlots.length > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">AD ×${info.adSlots.length}</span>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      const pageInfoEl = document.getElementById('preset-page-info');
+      const prevBtnEl = document.getElementById('preset-prev-btn');
+      const nextBtnEl = document.getElementById('preset-next-btn');
+      if (pageInfoEl) pageInfoEl.textContent = `第 ${presetCurrentPage} / ${totalPages} 頁（共 ${orderedKeys.length} 組）`;
+      if (prevBtnEl) prevBtnEl.disabled = presetCurrentPage <= 1;
+      if (nextBtnEl) nextBtnEl.disabled = presetCurrentPage >= totalPages;
+
+      renderConfigPresetInspector();
+    }
+
+    async function selectConfigPreset(key, notify = false) {
+      if (!key) return;
+      activeConfigPresetKey = key;
+      inspectedConfigPresetKey = key;
+      localStorage.setItem(`neoforge_active_preset_${currentPresetMode}`, key);
+      renderConfigPresetsUI();
+      await syncPresetToWebUiConfig(key, notify);
+    }
+
+    function inspectConfigPreset(key) {
+      inspectedConfigPresetKey = key;
+      renderConfigPresetsUI();
+    }
+
+    async function setInspectedAsDefault() {
+      if (!inspectedConfigPresetKey) return;
+      activeConfigPresetKey = inspectedConfigPresetKey;
+      localStorage.setItem(`neoforge_active_preset_${currentPresetMode}`, activeConfigPresetKey);
+      renderConfigPresetsUI();
+      await syncPresetToWebUiConfig(activeConfigPresetKey, true);
+    }
+
+    function renderConfigPresetInspector() {
+      const curObj = configPresetsMap[currentPresetMode] || {};
+      const data = curObj[inspectedConfigPresetKey] || {};
+      const s = parsePresetSummary(data);
+
+      const titleEl = document.getElementById('inspector-preset-title');
+      if (titleEl) titleEl.textContent = inspectedConfigPresetKey || '尚未載入';
+      const badge = document.getElementById('inspector-active-badge');
+      if (badge) {
+        if (inspectedConfigPresetKey && inspectedConfigPresetKey === activeConfigPresetKey) {
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      const metricsEl = document.getElementById('inspector-metrics-grid');
+      if (metricsEl) {
+        metricsEl.innerHTML = `
+          <div class="p-2.5 rounded-xl bg-[#0d111a] border border-slate-800">
+            <div class="text-[10px] text-slate-400">基礎解析度</div>
+            <div class="text-xs font-mono font-bold text-slate-100 mt-0.5">${s.res}</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-[#0d111a] border border-slate-800">
+            <div class="text-[10px] text-slate-400">採樣器 / 步數</div>
+            <div class="text-xs font-mono font-bold text-blue-300 mt-0.5 truncate">${escapeHtml(s.sampler)} ${s.steps ? '(' + s.steps + ')' : ''}</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-[#0d111a] border border-slate-800">
+            <div class="text-[10px] text-slate-400">CFG 引導係數</div>
+            <div class="text-xs font-mono font-bold text-emerald-300 mt-0.5">${s.cfg !== undefined ? s.cfg : '預設'}</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-[#0d111a] border border-slate-800">
+            <div class="text-[10px] text-slate-400">Hires Fix</div>
+            <div class="text-xs font-mono font-bold text-purple-300 mt-0.5 truncate">${s.hrText}</div>
+          </div>
+        `;
+      }
+
+      const adBox = document.getElementById('inspector-adetailer-box');
+      if (adBox) {
+        if (s.adSlots.length > 0) {
+          adBox.innerHTML = `
+            <div class="flex items-center justify-between shrink-0">
+              <span class="text-xs font-bold text-amber-300">ADetailer 細部修復槽位（共 ${s.adSlots.length} 組）</span>
+              <span class="text-[10px] font-mono text-slate-400">自動偵測臉部 / 細節</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 overflow-hidden">
+              ${s.adSlots.slice(0, 8).map(slot => `
+                <div class="px-2.5 py-1.5 rounded-lg bg-[#131824] border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] shrink-0">${slot.label}</span>
+                    <span class="font-mono text-slate-200 truncate" title="${escapeHtml(slot.model)}">${escapeHtml(slot.model)}</span>
+                  </div>
+                  <span class="text-[10px] font-mono text-slate-400 shrink-0">${slot.conf}</span>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          adBox.innerHTML = `
+            <div class="h-full flex items-center justify-center text-xs text-slate-500 font-mono">
+              此預設集未包含 ADetailer 覆寫欄位（包含 ${Object.keys(data).length} 個參數鍵值）
+            </div>
+          `;
+        }
+      }
+    }
+
+    function copyCurrentPresetJson() {
+      const curObj = configPresetsMap[currentPresetMode] || {};
+      if (!inspectedConfigPresetKey || !curObj[inspectedConfigPresetKey]) return;
+      copyText(JSON.stringify({ [inspectedConfigPresetKey]: curObj[inspectedConfigPresetKey] }, null, 2));
+    }
+
+    // ==================== COMMANDLINE_ARGS 雙向同步與可選參數按鈕 ====================
+    function getCurrentCliArgsString() {
+      return (document.getElementById('launch-args-input')?.value ?? document.getElementById('profile-args-input')?.value ?? '').trim();
+    }
+
+    function setCliArgsValue(val) {
+      const launchEl = document.getElementById('launch-args-input');
+      const profEl = document.getElementById('profile-args-input');
+      if (launchEl && launchEl.value !== val) launchEl.value = val;
+      if (profEl && profEl.value !== val) profEl.value = val;
+      recordCustomFlagsFromString(val);
+      renderCliArgPills();
+    }
+
+    function syncCliArgsFrom(source) {
+      const launchEl = document.getElementById('launch-args-input');
+      const profEl = document.getElementById('profile-args-input');
+      const val = source === 'launch' ? (launchEl?.value || '') : (profEl?.value || '');
+      if (source === 'launch' && profEl) profEl.value = val;
+      if (source === 'profile' && launchEl) launchEl.value = val;
+      recordCustomFlagsFromString(val);
+      renderCliArgPills();
+    }
+
+    function recordCustomFlagsFromString(argStr) {
+      const known = new Set(COMMON_CLI_FLAGS.map(f => f.flag));
+      const tokens = argStr.trim().split(/\s+/).filter(Boolean);
+      tokens.forEach(tok => {
+        if (!known.has(tok) && !discoveredCustomFlags.includes(tok)) {
+          discoveredCustomFlags.push(tok);
+        }
+      });
+    }
+
+    function getAllSelectableFlags() {
+      const list = [...COMMON_CLI_FLAGS];
+      discoveredCustomFlags.forEach(flag => {
+        list.push({ flag, label: '已輸入' });
+      });
+      return list;
+    }
+
+    function renderCliArgPills() {
+      const tokens = getCurrentCliArgsString().split(/\s+/).filter(Boolean);
+      const allFlags = getAllSelectableFlags();
+
+      const launchBox = document.getElementById('launch-cli-arg-pills');
+      if (launchBox) {
+        launchBox.innerHTML = allFlags.map(item => {
+          const active = tokens.includes(item.flag);
+          return `
+            <button onclick="toggleCliArg('${escapeHtml(item.flag)}')" title="${escapeHtml(item.label)}" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono border transition flex items-center gap-1 ${
+              active
+                ? 'accent-bg text-white border-transparent font-semibold shadow-sm'
+                : 'bg-[#0e121d] text-slate-400 border-slate-700/80 hover:border-slate-500 hover:text-slate-200'
+            }">
+              <span>${active ? '✓' : '+'}</span>
+              <span>${escapeHtml(item.flag)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const profBox = document.getElementById('cli-arg-pills');
+      if (profBox) {
+        profBox.innerHTML = allFlags.map(item => {
+          const active = tokens.includes(item.flag);
+          return `
+            <button onclick="toggleCliArg('${escapeHtml(item.flag)}')" class="px-3 py-1.5 rounded-xl text-xs font-mono border transition flex items-center gap-1.5 ${
+              active
+                ? 'accent-bg text-white border-transparent shadow-sm'
+                : 'bg-[#0e121d] text-slate-300 border-slate-700 hover:border-slate-500'
+            }">
+              <span>${escapeHtml(item.flag)}</span>
+              <span class="text-[10px] opacity-80 font-sans">${escapeHtml(item.label)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    function toggleCliArg(flag) {
+      let tokens = getCurrentCliArgsString().split(/\s+/).filter(Boolean);
+      if (tokens.includes(flag)) {
+        tokens = tokens.filter(t => t !== flag);
+      } else {
+        tokens.push(flag);
+      }
+      setCliArgsValue(tokens.join(' '));
+      persistAllSettings();
+    }
+
+    async function loadRealCommandlineArgs(notify = false) {
+      if (!tauriInvoke || !mappedPaths.bat_path) return;
+      try {
+        const args = await tauriInvoke('load_commandline_args', { batPath: mappedPaths.bat_path });
+        setCliArgsValue(args || DEFAULT_CLI_ARGS);
+        if (notify) showToast('已從 webui-user.bat 讀取最新啟動參數', 'success');
+      } catch (err) {
+        if (notify) showToast(`讀取啟動參數失敗：${err}`, 'warning');
+      }
+    }
+
+    async function saveCurrentProfile() {
+      const args = getCurrentCliArgsString();
+      await persistAllSettings();
+      if (!tauriInvoke || !mappedPaths.bat_path) {
+        showToast('已儲存參數至設定檔（尚未指定 webui-user.bat 路徑）', 'info');
+        return;
+      }
+      try {
+        await tauriInvoke('save_commandline_args', { batPath: mappedPaths.bat_path, args });
+        showToast('已成功將 COMMANDLINE_ARGS 寫入 webui-user.bat！', 'success');
+      } catch (err) {
+        showToast(`寫入失敗：${err}`, 'warning');
+      }
+    }
+
+    // ==================== 本機模型庫 ====================
+    async function scanRealModelsFromDisk() {
+      if (!tauriInvoke || !mappedPaths.models_dir) return;
+      try {
+        localModelsList = await tauriInvoke('scan_local_models', { modelsDir: mappedPaths.models_dir });
+        modelCurrentPage = 1;
+        folderCurrentPage = 1;
+        renderModelFolderSidebar();
+        renderModels(currentModelFilter, currentModelSubFilter);
+      } catch (_) {}
+    }
+
+    function buildFolderTreeItems() {
+      const counts = {};
+      const subMap = {};
+      localModelsList.forEach(m => {
+        counts[m.model_type] = (counts[m.model_type] || 0) + 1;
+        if (!subMap[m.model_type]) subMap[m.model_type] = new Set();
+        if (m.sub_folder) subMap[m.model_type].add(m.sub_folder);
+      });
+
+      const items = [{ kind: 'all', type: 'ALL', sub: 'ALL', label: '全部模型', count: localModelsList.length }];
+      Object.keys(counts).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).forEach(cat => {
+        items.push({ kind: 'cat', type: cat, sub: 'ALL', label: cat, count: counts[cat], hasSubs: subMap[cat].size > 0 });
+        if (currentModelFilter === cat && subMap[cat].size > 0) {
+          const rootCount = localModelsList.filter(m => m.model_type === cat && !m.sub_folder).length;
+          if (rootCount > 0) {
+            items.push({ kind: 'sub', type: cat, sub: '__ROOT__', label: '(根目錄)', count: rootCount });
+          }
+          Array.from(subMap[cat]).sort().forEach(sf => {
+            const sc = localModelsList.filter(m => m.model_type === cat && m.sub_folder === sf).length;
+            items.push({ kind: 'sub', type: cat, sub: sf, label: sf, count: sc });
+          });
+        }
+      });
+      return items;
+    }
+
+    function changeFolderPage(delta) {
+      const items = buildFolderTreeItems();
+      const perPage = getFoldersPerPage();
+      const totalPages = Math.max(1, Math.ceil(items.length / perPage));
+      folderCurrentPage = Math.min(totalPages, Math.max(1, folderCurrentPage + delta));
+      renderModelFolderSidebar();
+    }
+
+    function renderModelFolderSidebar() {
+      const box = document.getElementById('model-folder-sidebar');
+      const totalBadge = document.getElementById('model-total-badge');
+      if (totalBadge) totalBadge.textContent = localModelsList.length;
+      if (!box) return;
+
+      const items = buildFolderTreeItems();
+      const perPage = getFoldersPerPage();
+      const totalPages = Math.max(1, Math.ceil(items.length / perPage));
+      if (folderCurrentPage > totalPages) folderCurrentPage = totalPages;
+      const start = (folderCurrentPage - 1) * perPage;
+      const pageItems = items.slice(start, start + perPage);
+
+      box.innerHTML = pageItems.map(it => {
+        const active = (it.type === currentModelFilter && it.sub === currentModelSubFilter);
+        if (it.kind === 'sub') {
+          return `
+            <button onclick="filterModels('${escapeHtml(it.type)}', '${escapeHtml(it.sub)}')" class="w-full text-left pl-6 pr-2.5 py-1.5 rounded-lg text-[11px] font-mono flex items-center justify-between gap-1.5 transition shrink-0 ${
+              active ? 'bg-blue-500/25 text-blue-200 border border-blue-500/50' : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
+            }">
+              <span class="truncate">↳ ${escapeHtml(it.label)}</span>
+              <span class="text-[10px] opacity-75 shrink-0">${it.count}</span>
+            </button>
+          `;
+        }
+        return `
+          <button onclick="filterModels('${escapeHtml(it.type)}', 'ALL')" class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center justify-between gap-1.5 transition shrink-0 ${
+            active ? 'accent-bg text-white font-semibold' : 'text-slate-300 hover:bg-slate-800/70'
+          }">
+            <span class="truncate">${it.kind === 'all' ? '📦 ' : (it.hasSubs ? (currentModelFilter === it.type ? '📂 ' : '📁 ') : '📁 ')}${escapeHtml(it.label)}</span>
+            <span class="text-[10px] font-mono opacity-80 shrink-0">${it.count}</span>
+          </button>
+        `;
+      }).join('');
+
+      const infoEl = document.getElementById('folder-page-info');
+      const prevEl = document.getElementById('folder-prev-btn');
+      const nextEl = document.getElementById('folder-next-btn');
+      if (infoEl) infoEl.textContent = `${folderCurrentPage}/${totalPages}`;
+      if (prevEl) prevEl.disabled = folderCurrentPage <= 1;
+      if (nextEl) nextEl.disabled = folderCurrentPage >= totalPages;
+    }
+
+    function filterModels(type, subFolder = 'ALL') {
+      currentModelFilter = type;
+      currentModelSubFilter = subFolder;
+      modelCurrentPage = 1;
+      renderModelFolderSidebar();
+      renderModels(type, subFolder);
+    }
+
+    function parseModelSizeBytes(m) {
+      if (typeof m.size_bytes === 'number' && m.size_bytes > 0) return m.size_bytes;
+      const match = String(m.size || '').match(/([\d.]+)\s*(GB|MB|KB)/i);
+      if (!match) return 0;
+      const val = parseFloat(match[1]) || 0;
+      const unit = match[2].toUpperCase();
+      if (unit === 'GB') return val * 1024 * 1024 * 1024;
+      if (unit === 'MB') return val * 1024 * 1024;
+      if (unit === 'KB') return val * 1024;
+      return val;
+    }
+
+    function onModelSortChange(sortKey) {
+      currentModelSort = sortKey;
+      localStorage.setItem('neoforge_model_sort', sortKey);
+      modelCurrentPage = 1;
+      renderModels(currentModelFilter, currentModelSubFilter);
+    }
+
+    function getFilteredSortedModels(filterType, subFilter) {
+      const keyword = (document.getElementById('model-search-input')?.value || '').trim().toLowerCase();
+      let filtered = filterType === 'ALL' ? [...localModelsList] : localModelsList.filter(m => m.model_type === filterType);
+      if (filterType !== 'ALL' && subFilter !== 'ALL') {
+        filtered = subFilter === '__ROOT__'
+          ? filtered.filter(m => !m.sub_folder)
+          : filtered.filter(m => m.sub_folder === subFilter);
+      }
+      if (keyword) {
+        filtered = filtered.filter(m =>
+          m.name.toLowerCase().includes(keyword) ||
+          (m.display_name && m.display_name.toLowerCase().includes(keyword)) ||
+          (m.base_model && m.base_model.toLowerCase().includes(keyword)) ||
+          (m.base_model_type && m.base_model_type.toLowerCase().includes(keyword)) ||
+          m.model_type.toLowerCase().includes(keyword) ||
+          (m.sub_folder && m.sub_folder.toLowerCase().includes(keyword))
+        );
+      }
+      const getSortLabel = (m) => (m.display_name || m.name || '').toLowerCase();
+      filtered.sort((a, b) => {
+        const la = getSortLabel(a);
+        const lb = getSortLabel(b);
+        if (currentModelSort === 'name_desc') return lb.localeCompare(la);
+        if (currentModelSort === 'date_desc') return (b.modified_ts || 0) - (a.modified_ts || 0) || la.localeCompare(lb);
+        if (currentModelSort === 'date_asc') return (a.modified_ts || 0) - (b.modified_ts || 0) || la.localeCompare(lb);
+        if (currentModelSort === 'size_desc') return parseModelSizeBytes(b) - parseModelSizeBytes(a) || la.localeCompare(lb);
+        if (currentModelSort === 'size_asc') return parseModelSizeBytes(a) - parseModelSizeBytes(b) || la.localeCompare(lb);
+        return la.localeCompare(lb);
+      });
+      return filtered;
+    }
+
+    function changeModelPage(delta) {
+      const filtered = getFilteredSortedModels(currentModelFilter, currentModelSubFilter);
+      const totalPages = Math.max(1, Math.ceil(filtered.length / MODELS_PER_PAGE));
+      modelCurrentPage = Math.min(totalPages, Math.max(1, modelCurrentPage + delta));
+      renderModels(currentModelFilter, currentModelSubFilter);
+    }
+
+    const modelPreviewCache = new Map();
+
+    async function reloadModelsAndPreviews(notify = false) {
+      const icon = document.getElementById('model-reload-icon');
+      if (icon) icon.classList.add('animate-spin');
+      modelPreviewCache.clear();
+      try {
+        await scanRealModelsFromDisk();
+        populateCheckpointsFromLocal();
+        if (notify) showToast(`已重新掃描模型庫（共 ${localModelsList.length} 個檔案）`, 'success');
+      } catch (err) {
+        if (notify) showToast(`重新掃描失敗：${err}`, 'warning');
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    function copyModelSyntaxByIndex(idx) {
+      const list = window.__renderedPageModels || [];
+      const m = list[idx];
+      if (!m) return;
+      copyText(buildModelCopySyntax(m));
+    }
+
+    function buildModelCopySyntax(m) {
+      const loraTag = (m.trigger || '').trim();
+      const act = (m.activation_text || '').trim();
+      if (!act) return loraTag;
+      if (!loraTag) return `{${act}},`;
+      return `${loraTag},{${act}},`;
+    }
+
+    async function renderModels(filterType = 'ALL', subFilter = 'ALL') {
+      const grid = document.getElementById('models-grid');
+      const breadcrumb = document.getElementById('model-active-breadcrumb');
+      if (!grid) return;
+
+      if (breadcrumb) {
+        if (filterType === 'ALL') breadcrumb.textContent = '📁 全部模型';
+        else if (subFilter === 'ALL') breadcrumb.textContent = `📁 models / ${filterType}`;
+        else if (subFilter === '__ROOT__') breadcrumb.textContent = `📁 models / ${filterType} / (根目錄)`;
+        else breadcrumb.textContent = `📁 models / ${filterType} / ${subFilter}`;
+      }
+
+      const filtered = getFilteredSortedModels(filterType, subFilter);
+      const totalPages = Math.max(1, Math.ceil(filtered.length / MODELS_PER_PAGE));
+      if (modelCurrentPage > totalPages) modelCurrentPage = totalPages;
+      const start = (modelCurrentPage - 1) * MODELS_PER_PAGE;
+      const pageModels = filtered.slice(start, start + MODELS_PER_PAGE);
+
+      const infoEl = document.getElementById('model-page-info');
+      const prevEl = document.getElementById('model-prev-btn');
+      const nextEl = document.getElementById('model-next-btn');
+      if (infoEl) infoEl.textContent = `第 ${modelCurrentPage} / ${totalPages} 頁（共 ${filtered.length} 筆）`;
+      if (prevEl) prevEl.disabled = modelCurrentPage <= 1;
+      if (nextEl) nextEl.disabled = modelCurrentPage >= totalPages;
+
+      if (pageModels.length === 0) {
+        grid.innerHTML = `<div class="col-span-4 row-span-2 flex items-center justify-center text-xs text-slate-500">尚未掃描到符合條件的模型檔案（請至「系統設定」偵測目錄或按 Reload）</div>`;
+        return;
+      }
+
+      if (tauriInvoke) {
+        await Promise.all(pageModels.map(async (m) => {
+          if (m.preview_image && !modelPreviewCache.has(m.preview_image)) {
+            try {
+              const b64 = await tauriInvoke('read_image_base64', { imagePath: m.preview_image });
+              if (b64 && b64.length >= 128) {
+                modelPreviewCache.set(m.preview_image, b64);
+              }
+            } catch (_) {}
+          }
+        }));
+      }
+
+      const badgeColors = {
+        blue: 'bg-blue-600 text-white border-blue-400',
+        purple: 'bg-purple-600 text-white border-purple-400',
+        cyan: 'bg-cyan-600 text-white border-cyan-400',
+        emerald: 'bg-emerald-600 text-white border-emerald-400',
+        amber: 'bg-amber-600 text-white border-amber-400',
+        rose: 'bg-rose-600 text-white border-rose-400'
+      };
+
+      window.__renderedPageModels = pageModels;
+      grid.innerHTML = pageModels.map((m, idx) => {
+        const imgUrl = m.preview_image ? (modelPreviewCache.get(m.preview_image) || '') : '';
+        return `
+          <div class="glass-card rounded-xl relative h-full min-w-0 min-h-0 overflow-hidden flex flex-col justify-between bg-[#0c0f17]">
+            ${imgUrl
+              ? `<img src="${imgUrl}" alt="${escapeHtml(m.name)}" class="absolute inset-0 w-full h-full object-cover object-top" />`
+              : `<div class="absolute inset-0 flex items-center justify-center bg-[#0d111a]"><i data-lucide="box" class="w-10 h-10 text-slate-700"></i></div>`
+            }
+
+            <!-- 由下至上對數曲線漸變毛玻璃遮罩（底部高不透明/強模糊，向上依對數曲線快速柔化淡出） -->
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] backdrop-blur-[8px]" style="background: linear-gradient(to top, rgba(9,12,20,0.96) 0%, rgba(9,12,20,0.82) 18%, rgba(9,12,20,0.58) 38%, rgba(9,12,20,0.34) 60%, rgba(9,12,20,0.14) 80%, rgba(9,12,20,0.00) 100%); -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.88) 22%, rgba(0,0,0,0.64) 44%, rgba(0,0,0,0.36) 68%, rgba(0,0,0,0.12) 88%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.88) 22%, rgba(0,0,0,0.64) 44%, rgba(0,0,0,0.36) 68%, rgba(0,0,0,0.12) 88%, rgba(0,0,0,0) 100%);"></div>
+
+            <!-- 頂部標籤與大小 -->
+            <div class="relative z-10 flex items-center justify-between gap-2 p-2.5 shrink-0">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border shadow truncate ${badgeColors[m.tag_color] || badgeColors.blue}">${escapeHtml(m.model_type)}</span>
+              <span class="text-[10px] font-mono text-slate-200 bg-black/55 backdrop-blur-md px-1.5 py-0.5 rounded shrink-0">${escapeHtml(m.size)}</span>
+            </div>
+
+            <!-- 底部：顯示 .civitai.info 的 model name, baseModel, baseModelType + 複製語法按鈕 -->
+            <div class="relative z-10 p-2.5 pt-1 flex flex-col gap-1.5 shrink-0">
+              <div class="text-xs font-bold text-white truncate drop-shadow" title="${escapeHtml(m.display_name || m.name)}">${escapeHtml(m.display_name || m.name)}</div>
+              ${(m.base_model || m.base_model_type) ? `
+                <div class="flex items-center gap-1 text-[10px] font-mono text-slate-200 truncate drop-shadow" title="${escapeHtml([m.base_model, m.base_model_type].filter(Boolean).join(' • '))}">
+                  ${m.base_model ? `<span class="px-1.5 py-0.5 rounded bg-black/55 border border-white/10 truncate">${escapeHtml(m.base_model)}</span>` : ''}
+                  ${m.base_model_type ? `<span class="px-1.5 py-0.5 rounded bg-black/55 border border-white/10 text-emerald-200 truncate">${escapeHtml(m.base_model_type)}</span>` : ''}
+                </div>
+              ` : ''}
+              <button onclick="copyModelSyntaxByIndex(${idx})" class="w-full py-1.5 rounded-lg bg-slate-900/85 hover:bg-slate-800/95 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-white flex items-center justify-center gap-1.5 transition cursor-pointer mt-0.5">
+                <i data-lucide="copy" class="w-3 h-3"></i> 複製語法
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // ==================== Wildcards ====================
+    async function scanRealWildcardsFromDisk() {
+      if (!tauriInvoke || !mappedPaths.wildcards_dir) return;
+      try {
+        localWildcardsList = await tauriInvoke('scan_wildcards', { wildcardsDir: mappedPaths.wildcards_dir });
+        wcCurrentPage = 1;
+        renderWildcardTree(true);
+      } catch (_) {}
+    }
+
+    function onWildcardSortChange(sortKey) {
+      currentWildcardSort = sortKey;
+      localStorage.setItem('neoforge_wc_sort', sortKey);
+      wcCurrentPage = 1;
+      renderWildcardTree(false);
+    }
+
+    function changeWcPage(delta) {
+      const perPage = getWildcardsPerPage();
+      const totalPages = Math.max(1, Math.ceil(localWildcardsList.length / perPage));
+      wcCurrentPage = Math.min(totalPages, Math.max(1, wcCurrentPage + delta));
+      renderWildcardTree(false);
+    }
+
+    function renderWildcardTree(autoSelectFirst = false) {
+      const tree = document.getElementById('wildcard-tree');
+      const title = document.getElementById('wc-tree-title');
+      if (title) title.textContent = `Wildcards (${localWildcardsList.length} 檔)`;
+      if (!tree) return;
+
+      localWildcardsList.sort((a, b) => {
+        if (currentWildcardSort === 'name_desc') return b.rel_path.toLowerCase().localeCompare(a.rel_path.toLowerCase());
+        if (currentWildcardSort === 'date_desc') return (b.modified_ts || 0) - (a.modified_ts || 0) || a.rel_path.toLowerCase().localeCompare(b.rel_path.toLowerCase());
+        if (currentWildcardSort === 'lines_desc') return (b.lines?.length || 0) - (a.lines?.length || 0) || a.rel_path.toLowerCase().localeCompare(b.rel_path.toLowerCase());
+        return a.rel_path.toLowerCase().localeCompare(b.rel_path.toLowerCase());
+      });
+
+      const perPage = getWildcardsPerPage();
+      const totalPages = Math.max(1, Math.ceil(localWildcardsList.length / perPage));
+      if (wcCurrentPage > totalPages) wcCurrentPage = totalPages;
+      const start = (wcCurrentPage - 1) * perPage;
+      const pageItems = localWildcardsList.slice(start, start + perPage);
+
+      const infoEl = document.getElementById('wc-page-info');
+      const prevEl = document.getElementById('wc-prev-btn');
+      const nextEl = document.getElementById('wc-next-btn');
+      if (infoEl) infoEl.textContent = `第 ${wcCurrentPage} / ${totalPages} 頁`;
+      if (prevEl) prevEl.disabled = wcCurrentPage <= 1;
+      if (nextEl) nextEl.disabled = wcCurrentPage >= totalPages;
+
+      if (pageItems.length === 0) {
+        tree.innerHTML = `<div class="text-xs text-slate-500 py-8 text-center">目錄內尚未偵測到 .yaml / .yml / .txt 詞庫檔案</div>`;
+        return;
+      }
+
+      tree.innerHTML = pageItems.map((wc, localIdx) => {
+        const realIdx = start + localIdx;
+        const active = wc.rel_path === currentWildcardRelPath;
+        return `
+          <button onclick="selectWildcard(${realIdx})" class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-mono flex items-center justify-between gap-2 transition shrink-0 ${
+            active ? 'bg-blue-500/20 text-blue-300 border border-blue-500/50' : 'text-slate-300 hover:bg-slate-800/70'
+          }">
+            <span class="truncate">📄 ${escapeHtml(wc.rel_path)}</span>
+            <span class="text-[10px] text-slate-500 shrink-0">${wc.lines.length} 行</span>
+          </button>
+        `;
+      }).join('');
+
+      if (autoSelectFirst && localWildcardsList.length > 0 && !currentWildcardRelPath) {
+        selectWildcard(0);
+      }
+    }
+
+    function selectWildcard(idx) {
+      const wc = localWildcardsList[idx];
+      if (!wc) return;
+      currentWildcardRelPath = wc.rel_path;
+      const fnEl = document.getElementById('wc-current-filename');
+      const areaEl = document.getElementById('wc-editor-area');
+      if (fnEl) fnEl.textContent = wc.rel_path;
+      if (areaEl) areaEl.value = wc.lines.join('\n');
+      renderWildcardTree(false);
+      rollWildcardPreview();
+    }
+
+    function copyCurrentWildcardSyntax() {
+      if (!currentWildcardRelPath) return;
+      const clean = currentWildcardRelPath.replace(/\.(yaml|yml|txt)$/i, '');
+      copyText(`__${clean}__`);
+    }
+
+    async function saveCurrentWildcard() {
+      if (!tauriInvoke || !mappedPaths.wildcards_dir || !currentWildcardRelPath) return;
+      const content = document.getElementById('wc-editor-area').value;
+      try {
+        await tauriInvoke('save_wildcard_file', {
+          wildcardsDir: mappedPaths.wildcards_dir,
+          relPath: currentWildcardRelPath,
+          content
+        });
+        const target = localWildcardsList.find(w => w.rel_path === currentWildcardRelPath);
+        if (target) target.lines = content.split('\n');
+        renderWildcardTree(false);
+        showToast(`已儲存詞庫：${currentWildcardRelPath}`, 'success');
+      } catch (err) {
+        showToast(`儲存失敗：${err}`, 'warning');
+      }
+    }
+
+    function rollWildcardPreview() {
+      const raw = document.getElementById('wc-editor-area')?.value || '';
+      const isYaml = /\.(yaml|yml)$/i.test(currentWildcardRelPath);
+      const candidates = raw
+        .split('\n')
+        .map(l => l.trim())
+        .filter(l => l && !l.startsWith('#'))
+        .map(l => {
+          if (isYaml) {
+            if (l.startsWith('- ')) return l.slice(2).trim().replace(/^['"]|['"]$/g, '');
+            if (l.endsWith(':')) return '';
+          }
+          return l;
+        })
+        .filter(Boolean);
+
+      const resEl = document.getElementById('wc-roll-result');
+      if (!resEl) return;
+      if (candidates.length === 0) {
+        resEl.textContent = '無可抽取的有效詞條...';
+        return;
+      }
+      resEl.textContent = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    // ==================== 擴充套件管理 ====================
+    async function scanRealExtensionsFromDisk() {
+      if (!tauriInvoke || !mappedPaths.extensions_dir) return;
+      try {
+        localExtensionsList = await tauriInvoke('scan_extensions', { extensionsDir: mappedPaths.extensions_dir });
+        extCurrentPage = 1;
+        renderExtensions();
+      } catch (_) {}
+    }
+
+    function changeExtPage(delta) {
+      const perPage = getExtensionsPerPage();
+      const totalPages = Math.max(1, Math.ceil(localExtensionsList.length / perPage));
+      extCurrentPage = Math.min(totalPages, Math.max(1, extCurrentPage + delta));
+      renderExtensions();
+    }
+
+    function renderExtensions() {
+      const tbody = document.getElementById('extensions-table-body');
+      if (!tbody) return;
+      const perPage = getExtensionsPerPage();
+      const totalPages = Math.max(1, Math.ceil(localExtensionsList.length / perPage));
+      if (extCurrentPage > totalPages) extCurrentPage = totalPages;
+      const start = (extCurrentPage - 1) * perPage;
+      const pageExts = localExtensionsList.slice(start, start + perPage);
+
+      const infoEl = document.getElementById('ext-page-info');
+      const prevEl = document.getElementById('ext-prev-btn');
+      const nextEl = document.getElementById('ext-next-btn');
+      if (infoEl) infoEl.textContent = `第 ${extCurrentPage} / ${totalPages} 頁（共 ${localExtensionsList.length} 個套件）`;
+      if (prevEl) prevEl.disabled = extCurrentPage <= 1;
+      if (nextEl) nextEl.disabled = extCurrentPage >= totalPages;
+
+      if (pageExts.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-10 text-center text-slate-500">尚未掃描到擴充套件（請先於「系統設定」偵測目錄）</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pageExts.map(ext => `
+        <tr class="hover:bg-slate-800/30 transition">
+          <td class="py-2.5 px-4 font-mono font-semibold text-slate-200">${escapeHtml(ext.name)}</td>
+          <td class="py-2.5 px-4 font-mono text-slate-400">${escapeHtml(ext.branch)}</td>
+          <td class="py-2.5 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-400">已安裝 • 本機偵測</span>
+          </td>
+          <td class="py-2.5 px-4 text-right space-x-1.5">
+            ${ext.has_git ? `<button onclick="pullSingleExtension('${escapeHtml(ext.name)}')" class="px-2.5 py-1 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-[11px] font-medium">Git Pull</button>` : ''}
+            <button onclick="openFolderRaw('${escapeHtml(mappedPaths.extensions_dir)}\\\\${escapeHtml(ext.name)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px]">開啟目錄</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function pullSingleExtension(name) {
+      if (!tauriInvoke || !mappedPaths.extensions_dir) return;
+      showToast(`正在更新 ${name}...`, 'info');
+      try {
+        const res = await tauriInvoke('git_pull_dir', { dirPath: `${mappedPaths.extensions_dir}\\${name}` });
+        showToast(`${name}：${res}`, 'success');
+      } catch (err) {
+        showToast(`${name} 更新失敗：${err}`, 'warning');
+      }
+    }
+
+    async function updateAllExtensionsGit() {
+      if (!tauriInvoke || !mappedPaths.extensions_dir) return;
+      const icon = document.getElementById('ext-refresh-icon');
+      if (icon) icon.classList.add('animate-spin');
+      const gitExts = localExtensionsList.filter(e => e.has_git);
+      showToast(`開始批次更新 ${gitExts.length} 個 Git 擴充套件...`, 'info');
+      let okCount = 0;
+      for (const ext of gitExts) {
+        try {
+          await tauriInvoke('git_pull_dir', { dirPath: `${mappedPaths.extensions_dir}\\${ext.name}` });
+          okCount++;
+        } catch (_) {}
+      }
+      if (icon) icon.classList.remove('animate-spin');
+      showToast(`批次更新完成（成功 ${okCount} / ${gitExts.length}）`, 'success');
+    }
+
+    async function checkNeoForgeCoreUpdate() {
+      if (!tauriInvoke || !mappedPaths.root_dir) {
+        showToast('請先設定 Neo Forge 根目錄', 'warning');
+        return;
+      }
+      showToast('正在對 Neo Forge 主目錄執行 Git Pull...', 'info');
+      try {
+        const res = await tauriInvoke('git_pull_dir', { dirPath: mappedPaths.root_dir });
+        showToast(`主程式更新結果：${res}`, 'success');
+      } catch (err) {
+        showToast(`檢查失敗：${err}`, 'warning');
+      }
+    }
+
+    // ==================== 系統硬體資訊（CPU / RAM / GPU 詳細名稱） ====================
+    async function pollSystemMetrics() {
+      if (!tauriInvoke || isFetchingMetrics) return;
+      isFetchingMetrics = true;
+      try {
+        const m = await tauriInvoke('get_system_metrics');
+        const cpuPct = Math.min(100, Math.max(0, Math.round(m.cpu_percent || 0)));
+        const cpuGhz = (m.cpu_speed_ghz || 0).toFixed(2);
+        document.getElementById('cpu-name-label').textContent = m.cpu_name || 'CPU';
+        document.getElementById('cpu-speed-text').textContent = `${cpuGhz} GHz`;
+        document.getElementById('cpu-text').textContent = `${cpuPct}%`;
+        document.getElementById('cpu-bar').style.width = `${cpuPct}%`;
+
+        const ramUsed = (m.ram_used_gb || 0).toFixed(1);
+        const ramTotal = (m.ram_total_gb || 0).toFixed(1);
+        const ramPct = m.ram_total_gb > 0 ? Math.min(100, Math.round((m.ram_used_gb / m.ram_total_gb) * 100)) : 0;
+        document.getElementById('ram-name-label').textContent = m.ram_name || 'RAM';
+        document.getElementById('ram-text').textContent = `${ramUsed}/${ramTotal}G`;
+        document.getElementById('ram-percent-text').textContent = `${ramPct}%`;
+        document.getElementById('ram-bar').style.width = `${ramPct}%`;
+
+        const vramUsed = (m.vram_used_gb || 0).toFixed(1);
+        const vramTotal = (m.vram_total_gb || 0).toFixed(1);
+        const gpuPct = Math.min(100, Math.max(0, Math.round(m.gpu_percent || 0)));
+        document.getElementById('gpu-name-label').textContent = m.gpu_name || 'GPU';
+        document.getElementById('vram-text').textContent = `${vramUsed}/${vramTotal}G`;
+        document.getElementById('gpu-percent-text').textContent = `${gpuPct}%`;
+        document.getElementById('gpu-bar').style.width = `${gpuPct}%`;
+
+        if (m.python_ver) {
+          document.getElementById('sidebar-python-ver').textContent = m.python_ver;
+        }
+      } catch (_) {
+      } finally {
+        isFetchingMetrics = false;
+      }
+    }
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (currentTab === 'profiles') renderConfigPresetsUI();
+        else if (currentTab === 'models') {
+          renderModelFolderSidebar();
+          renderWildcardTree(false);
+        } else if (currentTab === 'extensions') renderExtensions();
+      }, 120);
+    });
+
+
+    // ==================== 滾輪換頁支援（全域捕獲 + 精準容器命中） ====================
+    const WHEEL_PAGER_TARGETS = [
+      { id: 'models-grid', fn: changeModelPage },
+      { id: 'model-folder-sidebar', fn: changeFolderPage },
+      { id: 'wildcard-tree', fn: changeWcPage },
+      { id: 'extensions-table-wrap', fn: changeExtPage },
+      { id: 'config-presets-card-list', fn: changePresetPage },
+      { id: 'photo-browser-grid', fn: changePhotoBrowserPage }
+    ];
+    let lastGlobalWheelTs = 0;
+
+    function handleGlobalWheelPagination(ev) {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target) return;
+
+      for (const item of WHEEL_PAGER_TARGETS) {
+        const container = document.getElementById(item.id);
+        if (container && container.contains(target)) {
+          const dy = ev.deltaY || 0;
+          const dx = ev.deltaX || 0;
+          const primary = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+          if (primary === 0) return;
+
+          ev.preventDefault();
+
+          const now = Date.now();
+          if (now - lastGlobalWheelTs < 90) return;
+          lastGlobalWheelTs = now;
+
+          item.fn(primary > 0 ? 1 : -1);
+          return;
+        }
+      }
+    }
+
+    function initAllWheelPagers() {
+      if (window.__wheelPagerGlobalBound) return;
+      window.__wheelPagerGlobalBound = true;
+      window.addEventListener('wheel', handleGlobalWheelPagination, { passive: false, capture: true });
+      document.addEventListener('wheel', handleGlobalWheelPagination, { passive: false, capture: true });
+    }
+
+    // ==================== 啟動初始化 ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      lucide.createIcons();
+      restoreGenFormState();
+
+      let appConfig = null;
+      if (tauriInvoke) {
+        try {
+          appConfig = await tauriInvoke('load_launcher_config');
+        } catch (_) {}
+      }
+
+      const savedC1 = (appConfig && appConfig.hex_start) || localStorage.getItem('neoforge_theme_c1') || '#e27dfd';
+      const savedC2 = (appConfig && appConfig.hex_end) || localStorage.getItem('neoforge_theme_c2') || '#39c5bb';
+      applyThemeColors(savedC1, savedC2, false);
+
+      if (appConfig) {
+        const noWinEl = document.getElementById('setting-no-window');
+        const autoBrEl = document.getElementById('setting-auto-browser');
+        if (noWinEl) noWinEl.checked = appConfig.silent_launch !== false;
+        if (autoBrEl) autoBrEl.checked = appConfig.auto_open_browser !== false;
+        if (appConfig.preview_mode) previewSourceMode = appConfig.preview_mode;
+        if (appConfig.custom_preview_path) customPreviewImagePath = appConfig.custom_preview_path;
+      }
+
+      const modelSortEl = document.getElementById('model-sort-select');
+      if (modelSortEl) modelSortEl.value = currentModelSort;
+      const wcSortEl = document.getElementById('wc-sort-select');
+      if (wcSortEl) wcSortEl.value = currentWildcardSort;
+
+      dynamicBannerEnabled = localStorage.getItem('neoforge_watch_enabled') !== '0';
+      const watchToggle = document.getElementById('toggle-dynamic-banner');
+      if (watchToggle) watchToggle.checked = dynamicBannerEnabled;
+
+      updatePresetModeButtonsUI();
+      setCliArgsValue((appConfig && appConfig.cli_args) || DEFAULT_CLI_ARGS);
+
+      if (tauriListen) {
+        await tauriListen('webui-log', (ev) => {
+          const line = String(ev.payload || '');
+          const isErr = /error|exception|traceback/i.test(line);
+          const urlMatch = line.match(/http:\/\/(?:127\.0\.0\.1|0\.0\.0\.0|localhost):(\d+)/i);
+          const isReady = /running on local url/i.test(line) || Boolean(urlMatch);
+          if (urlMatch && urlMatch[1]) {
+            detectedWebUiPort = parseInt(urlMatch[1], 10) || 7860;
+          }
+          appendConsoleLog(line, isReady ? 'text-emerald-400 font-bold' : (isErr ? 'text-rose-400' : 'text-slate-300'));
+          if (isReady && !isRunning) {
+            setWebUIRunningUI();
+            showToast(`Neo Forge 啟動完成！http://127.0.0.1:${detectedWebUiPort}`, 'success');
+            if (!autoOpenedBrowserThisRun && document.getElementById('setting-auto-browser')?.checked) {
+              autoOpenedBrowserThisRun = true;
+              openWebUIBrowser();
+            }
+          }
+        });
+
+        await tauriListen('webui-stopped', () => {
+          if (isRunning || isStarting) {
+            setWebUIStoppedUI();
+            appendConsoleLog('[System] WebUI 背景行程已結束。', 'text-amber-300');
+          }
+        });
+
+        await tauriListen('output-folder-changed', async () => {
+          await loadPhotoBrowserList(false);
+          if (dynamicBannerEnabled && previewSourceMode === 'auto') {
+            await pollLatestOutputImage(false);
+          }
+        });
+      }
+
+      if (appConfig && (appConfig.root_dir || appConfig.bat_path)) {
+        mappedPaths = {
+          root_dir: appConfig.root_dir || '',
+          bat_path: appConfig.bat_path || '',
+          models_dir: appConfig.models_dir || '',
+          extensions_dir: appConfig.extensions_dir || '',
+          config_presets_file: appConfig.config_presets_file || '',
+          wildcards_dir: appConfig.wildcards_dir || '',
+          outputs_dir: appConfig.outputs_dir || ''
+        };
+        document.getElementById('settings-root-path').value = mappedPaths.root_dir || '';
+        await syncAllDataFromCurrentPaths();
+      } else {
+        const savedPaths = localStorage.getItem('neoforge_mapped_paths');
+        if (savedPaths) {
+          try {
+            const parsed = JSON.parse(savedPaths);
+            if (parsed && typeof parsed === 'object') {
+              mappedPaths = { ...mappedPaths, ...parsed };
+              document.getElementById('settings-root-path').value = mappedPaths.root_dir || '';
+              await persistAllSettings();
+              await syncAllDataFromCurrentPaths();
+            }
+          } catch (_) {}
+        }
+      }
+
+      pollSystemMetrics();
+      setInterval(pollSystemMetrics, 3500);
+      pollWebUiLiveProgress();
+    });
+  </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # SD WebUI Neo Forge Launcher
 
-**SD WebUI Neo Forge Launcher**（側邊欄品牌簡稱：**NEO FORGE**）是一款專為 **SD WebUI Neo Forge** 打造的桌面啟動器與工作流程控制台，採用 Tauri 架構搭配前端控制台介面，整合啟動管理、參數與預設集檢視、本機模型與 Wildcards 詞庫管理、擴充套件 Git 更新與即時硬體監控。
+**SD WebUI Neo Forge Launcher**是一款專為 **SD WebUI Neo Forge** 打造的桌面啟動器與工作流程控制台，採用 Tauri 架構搭配前端控制台介面，整合啟動管理、參數與預設集檢視、本機模型與 Wildcards 詞庫管理、擴充套件 Git 更新與即時硬體監控。
 
 ---
 

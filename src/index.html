@@ -127,7 +127,7 @@
       <div class="px-2.5 py-2 mb-2 flex items-center gap-2.5 border-b border-slate-800/80">
         <span class="w-3 h-3 rounded-full accent-gradient inline-block accent-shadow shrink-0"></span>
         <span class="text-xs font-bold tracking-wider text-white truncate">NEO FORGE</span>
-        <span class="ml-auto text-[10px] font-mono text-slate-500">v2.0.1</span>
+        <span class="ml-auto text-[10px] font-mono text-slate-500">v2.0.2</span>
       </div>
 
       <button onclick="switchTab('launch')" id="nav-launch" class="nav-item active w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
@@ -1302,7 +1302,10 @@
       if (Array.isArray(localModelsList)) {
         localModelsList.forEach(m => {
           const t = String(m.model_type || '').toLowerCase();
-          if (t.includes('esrgan') || t.includes('upscaler') || t.includes('swinir') || t.includes('realesrgan')) {
+          const sf = String(m.sub_folder || '').toLowerCase();
+          const fn = String(m.name || '').toLowerCase();
+          if (t.includes('esrgan') || t.includes('upscaler') || t.includes('swinir') || t.includes('realesrgan') ||
+              sf.includes('esrgan') || sf.includes('upscaler') || sf.includes('swinir') || fn.includes('esrgan') || fn.includes('swinir')) {
             const cleanName = String(m.name || '').replace(/\.(pth|pt|safetensors|bin|onnx)$/i, '').trim();
             if (cleanName) names.add(cleanName);
           }
@@ -1983,7 +1986,7 @@
       const wBtn = document.getElementById('subtab-btn-wildcards-editor');
 
       if (subId === 'models-lib') {
-        mEl.classList.remove('hidden'); mEl.classList.add('grid');
+        mEl.classList.remove('hidden'); mEl.classList.add('flex');
         wEl.classList.add('hidden'); wEl.classList.remove('grid');
         mBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold accent-bg text-white transition';
         wBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
@@ -3406,9 +3409,40 @@
       if (icon) icon.classList.add('animate-spin');
       modelPreviewCache.clear();
       try {
+        if (notify) showToast('正在重新掃描本機模型、.civitai.info 與預覽圖...', 'info');
         await scanRealModelsFromDisk();
         populateCheckpointsFromLocal();
-        if (notify) showToast(`已重新掃描模型庫（共 ${localModelsList.length} 個檔案）`, 'success');
+
+        let webuiSynced = false;
+        if (tauriInvoke) {
+          const refreshEndpoints = [
+            '/sdapi/v1/refresh-checkpoints',
+            '/sdapi/v1/refresh-loras',
+            '/sdapi/v1/refresh-vae'
+          ];
+          const results = await Promise.allSettled(
+            refreshEndpoints.map(ep =>
+              tauriInvoke('webui_api_request', {
+                port: detectedWebUiPort,
+                method: 'POST',
+                endpoint: ep,
+                body: null,
+                timeout_secs: 15
+              })
+            )
+          );
+          webuiSynced = results.some(r => r.status === 'fulfilled');
+          if (webuiSynced) {
+            await refreshWebUiCheckpoints(false);
+          }
+        }
+
+        if (notify) {
+          const syncNote = webuiSynced
+            ? '，並已同步刷新 WebUI Checkpoints / LoRA / VAE 快取'
+            : '（本機 .civitai.info 與預覽圖已更新）';
+          showToast(`Reload 完成：共 ${localModelsList.length} 個模型${syncNote}`, 'success');
+        }
       } catch (err) {
         if (notify) showToast(`重新掃描失敗：${err}`, 'warning');
       } finally {

@@ -194,23 +194,23 @@
           <!-- 上半部主雙欄（5:4 比例） -->
           <div class="flex-1 min-h-0 grid grid-cols-9 gap-3 overflow-hidden">
 
-            <!-- 第 1 欄（5 欄）：頂部橫幅 + 最新圖片預覽 + 啟動命令列參數 -->
+            <!-- 第 1 欄（5 欄）：頂部橫幅 + 最新圖片預覽（啟動命令列參數已整合至「預設集與參數」頁） -->
             <div class="col-span-5 min-h-0 flex flex-col gap-2.5 overflow-hidden">
               <!-- 頂部橫幅 -->
               <div class="rounded-2xl border border-slate-700/60 px-3 py-2 bg-gradient-to-r from-[#131b31] via-[#172038] to-[#1c1a36] flex items-center justify-between gap-2 shrink-0">
-                <div class="flex items-center gap-2 min-w-0">
+                <div class="flex flex-1 items-center gap-2 min-w-0">
                   <div class="w-7 h-7 rounded-lg accent-gradient flex items-center justify-center text-white shrink-0 accent-shadow">
                     <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                   </div>
-                  <div class="flex items-center gap-1.5 min-w-0">
+                  <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
                     <h1 class="text-xs font-bold text-white tracking-tight truncate">SD WebUI Neo Forge Launcher</h1>
-                    <span id="banner-active-preset" class="text-[10px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono truncate max-w-[130px]">預設集：尚未載入</span>
+                    <span id="banner-active-preset" class="text-[10px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono max-w-full break-all">預設集：尚未載入</span>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <span id="banner-watch-badge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono hidden xl:inline-block">事件監看中</span>
-                  <button onclick="pollLatestOutputImage(true)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] text-slate-200 flex items-center gap-1 transition">
-                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> 刷新
+                  <button onclick="pollLatestOutputImage(true)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] text-slate-200 flex items-center gap-1 transition whitespace-nowrap">
+                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> 刷新圖片
                   </button>
                 </div>
               </div>
@@ -236,26 +236,9 @@
                 </button>
               </div>
 
-              <!-- 啟動命令列參數 -->
-              <div class="glass-card rounded-2xl p-2.5 flex flex-col justify-between gap-1.5 h-[172px] shrink-0 overflow-hidden">
-                <div class="flex items-center justify-between gap-2 shrink-0">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <i data-lucide="sliders" class="w-3.5 h-3.5 accent-text shrink-0"></i>
-                    <span class="text-xs font-bold text-slate-200 truncate">啟動命令列參數 (點擊即時增減)</span>
-                  </div>
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button onclick="loadRealCommandlineArgs(true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-700">重讀 bat</button>
-                    <button onclick="saveCurrentProfile()" class="px-2 py-0.5 rounded text-[10px] font-semibold text-white accent-gradient hover:opacity-90">💾 寫入 bat</button>
-                  </div>
-                </div>
-
-                <input id="launch-args-input" type="text" oninput="syncCliArgsFrom('launch')" class="w-full bg-[#090c13] border border-slate-700/90 rounded-lg px-2.5 py-1 text-[11px] font-mono text-emerald-300 focus:outline-none focus:border-blue-500 shrink-0" />
-
-                <div id="launch-cli-arg-pills" class="flex-1 min-h-0 flex flex-wrap content-start gap-1 overflow-hidden"></div>
-              </div>
             </div>
 
-            <!-- 第 2 欄（4 欄）：文件夾快捷 + 即時採樣預覽 + 內嵌控制台 -->
+            <!-- 第 2 欄（4 欄）：文件夾快捷 + 即時採樣預覽 -->
             <div class="col-span-4 min-h-0 flex flex-col gap-2.5 overflow-hidden">
               <!-- 文件夾快捷 -->
               <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0">
@@ -343,24 +326,24 @@
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
 
-              <!-- 內嵌控制台 -->
-              <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 h-[172px] shrink-0 overflow-hidden">
-                <div class="flex items-center justify-between shrink-0">
-                  <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <i data-lucide="terminal" class="w-3.5 h-3.5 accent-text"></i>
-                    內嵌控制台
-                  </span>
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">NO-CMD</span>
-                    <button onclick="clearLogs()" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">清除</button>
-                  </div>
-                </div>
-                <div id="console-output" class="console-scroll-box flex-1 min-h-0 bg-[#07090e] border border-slate-800/90 rounded-xl p-2 font-mono text-[10.5px] leading-snug overflow-y-auto overflow-x-hidden select-text">
-                  <div class="text-slate-500 truncate">[Tauri Core] 啟動器已就緒，外部系統 CMD 小黑視窗已完全隱藏...</div>
-                  <div class="text-blue-400/90 truncate">[Ready] 請點擊右下角「一鍵啟動 WebUI」開始執行。</div>
-                </div>
+          <!-- 內嵌控制台（橫跨左右兩欄全寬；啟動命令列參數已整合至「預設集與參數」頁） -->
+          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 h-[170px] shrink-0 overflow-hidden">
+            <div class="flex items-center justify-between shrink-0">
+              <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="terminal" class="w-3.5 h-3.5 accent-text"></i>
+                內嵌控制台
+              </span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">NO-CMD</span>
+                <button onclick="clearLogs()" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">清除</button>
               </div>
+            </div>
+            <div id="console-output" class="console-scroll-box flex-1 min-h-0 bg-[#07090e] border border-slate-800/90 rounded-xl p-2 font-mono text-[10.5px] leading-snug overflow-y-auto overflow-x-hidden select-text">
+              <div class="text-slate-500 truncate">[Tauri Core] 啟動器已就緒，外部系統 CMD 小黑視窗已完全隱藏...</div>
+              <div class="text-blue-400/90 truncate">[Ready] 請點擊右下角「一鍵啟動 WebUI」開始執行。</div>
             </div>
           </div>
 
@@ -475,16 +458,19 @@
             </button>
           </div>
 
-          <!-- 5. 生成大小（寬 & 長）、批次數量、每批數量 -->
+          <!-- 5. 解析度（長*寬，中間附交換按鈕）、批次數量、每批數量 -->
           <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-2 shrink-0">
-            <div class="grid grid-cols-2 gap-2">
-              <div class="bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
+            <div class="flex items-center gap-1.5">
+              <div class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
                 <span class="text-[11px] text-slate-400 shrink-0">寬度</span>
-                <input id="gen-width" type="number" value="832" step="64" min="64" max="4096" onchange="saveGenFormState()" class="w-16 bg-transparent text-right text-xs font-mono font-bold text-slate-100 focus:outline-none" />
+                <input id="gen-width" type="number" value="832" step="64" min="64" max="4096" onchange="saveGenFormState()" class="w-14 bg-transparent text-right text-xs font-mono font-bold text-slate-100 focus:outline-none" />
               </div>
-              <div class="bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
+              <button onclick="swapWidthHeight()" title="交換長寬數值" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0 transition">
+                <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+              </button>
+              <div class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1">
                 <span class="text-[11px] text-slate-400 shrink-0">高度</span>
-                <input id="gen-height" type="number" value="1216" step="64" min="64" max="4096" onchange="saveGenFormState()" class="w-16 bg-transparent text-right text-xs font-mono font-bold text-slate-100 focus:outline-none" />
+                <input id="gen-height" type="number" value="1216" step="64" min="64" max="4096" onchange="saveGenFormState()" class="w-14 bg-transparent text-right text-xs font-mono font-bold text-slate-100 focus:outline-none" />
               </div>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -496,6 +482,26 @@
                 <span class="text-[11px] text-slate-400 shrink-0">每批數量</span>
                 <input id="gen-batch-size" type="number" value="1" min="1" max="16" onchange="saveGenFormState()" class="w-12 bg-transparent text-right text-xs font-mono font-bold text-blue-300 focus:outline-none" />
               </div>
+            </div>
+          </div>
+
+          <!-- 5b. 採樣器、步數、CFG 引導係數 -->
+          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-400 shrink-0 w-11">採樣器</span>
+              <select id="gen-sampler" onchange="saveGenFormState()" class="flex-1 min-w-0 bg-[#0b0e16] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-200 focus:outline-none truncate">
+                <option value="Euler a">Euler a</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="w-11 text-slate-400 shrink-0">步數</span>
+              <input id="gen-steps-range" type="range" min="1" max="150" step="1" value="28" oninput="syncGenField('steps', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+              <input id="gen-steps" type="number" min="1" max="150" step="1" value="28" oninput="syncGenField('steps', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
+            </div>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="w-11 text-slate-400 shrink-0">CFG</span>
+              <input id="gen-cfg-range" type="range" min="1" max="30" step="0.5" value="7" oninput="syncGenField('cfg', this.value)" class="flex-1 h-1.5 accent-blue-500 cursor-pointer" />
+              <input id="gen-cfg" type="number" min="1" max="30" step="0.5" value="7" oninput="syncGenField('cfg', this.value)" class="w-11 bg-[#0b0e16] border border-slate-800 rounded px-1 py-0.5 text-right font-mono text-slate-200 focus:outline-none" />
             </div>
           </div>
 
@@ -1107,6 +1113,9 @@
         height: Number(document.getElementById('gen-height')?.value || 1216),
         n_iter: Number(document.getElementById('gen-n-iter')?.value || 1),
         batch_size: Number(document.getElementById('gen-batch-size')?.value || 1),
+        sampler: document.getElementById('gen-sampler')?.value || 'Euler a',
+        steps: Number(document.getElementById('gen-steps')?.value || 28),
+        cfg_scale: Number(document.getElementById('gen-cfg')?.value || 7),
         enable_hr: Boolean(document.getElementById('gen-enable-hr')?.checked),
         hr_upscaler: document.getElementById('gen-hr-upscaler')?.value || 'Latent',
         hr_steps: Number(document.getElementById('gen-hr-steps')?.value || 15),
@@ -1114,6 +1123,26 @@
         hr_cfg: Number(document.getElementById('gen-hr-cfg')?.value || 7)
       };
       localStorage.setItem('neoforge_gen_form_state', JSON.stringify(state));
+    }
+
+    // 寬高互換（放在長寬輸入框中間的按鈕）
+    function swapWidthHeight() {
+      const w = document.getElementById('gen-width');
+      const h = document.getElementById('gen-height');
+      if (!w || !h) return;
+      const tmp = w.value;
+      w.value = h.value;
+      h.value = tmp;
+      saveGenFormState();
+    }
+
+    // 與 syncHrField 相同模式，用於主生成面板的步數 / CFG 滑桿＋數字欄位同步
+    function syncGenField(kind, val, save = true) {
+      const rangeEl = document.getElementById(`gen-${kind}-range`);
+      const numEl = document.getElementById(`gen-${kind}`);
+      if (rangeEl && rangeEl.value !== String(val)) rangeEl.value = val;
+      if (numEl && numEl.value !== String(val)) numEl.value = val;
+      if (save) saveGenFormState();
     }
 
     function restoreGenFormState() {
@@ -1127,11 +1156,34 @@
         if (s.height) document.getElementById('gen-height').value = s.height;
         if (s.n_iter) document.getElementById('gen-n-iter').value = s.n_iter;
         if (s.batch_size) document.getElementById('gen-batch-size').value = s.batch_size;
+        populateSamplersFromLocal();
+        if (s.sampler) {
+          const samSel = document.getElementById('gen-sampler');
+          if (samSel && !Array.from(samSel.options).some(o => o.value === s.sampler)) {
+            const opt = document.createElement('option');
+            opt.value = s.sampler;
+            opt.textContent = s.sampler;
+            samSel.appendChild(opt);
+          }
+          if (samSel) samSel.value = s.sampler;
+        }
+        if (s.steps !== undefined) syncGenField('steps', s.steps, false);
+        if (s.cfg_scale !== undefined) syncGenField('cfg', s.cfg_scale, false);
         if (typeof s.enable_hr === 'boolean') {
           document.getElementById('gen-enable-hr').checked = s.enable_hr;
           toggleHiresInputs(s.enable_hr);
         }
-        if (s.hr_upscaler) document.getElementById('gen-hr-upscaler').value = s.hr_upscaler;
+        populateHiresUpscalersFromLocal();
+        if (s.hr_upscaler) {
+          const upSel = document.getElementById('gen-hr-upscaler');
+          if (upSel && !Array.from(upSel.options).some(o => o.value === s.hr_upscaler)) {
+            const opt = document.createElement('option');
+            opt.value = s.hr_upscaler;
+            opt.textContent = s.hr_upscaler;
+            upSel.appendChild(opt);
+          }
+          if (upSel) upSel.value = s.hr_upscaler;
+        }
         if (s.hr_steps !== undefined) syncHrField('steps', s.hr_steps, false);
         if (s.hr_scale !== undefined) syncHrField('scale', s.hr_scale, false);
         if (s.hr_cfg !== undefined) syncHrField('cfg', s.hr_cfg, false);
@@ -1219,7 +1271,106 @@
       }
     }
 
+    const DEFAULT_HIRES_UPSCALERS = [
+      'Latent',
+      'Latent (antialiased)',
+      'Latent (bicubic)',
+      'Latent (bicubic antialiased)',
+      'Latent (nearest)',
+      'Latent (nearest-exact)',
+      'Lanczos',
+      'Nearest',
+      'R-ESRGAN 4x+',
+      'R-ESRGAN 4x+ Anime6B',
+      'ScuNET GAN',
+      'ScuNET PSNR',
+      'SwinIR 4x'
+    ];
+
+    function populateHiresUpscalersFromLocal() {
+      const upSel = document.getElementById('gen-hr-upscaler');
+      if (!upSel) return;
+
+      const prevVal = upSel.value;
+      const savedState = (() => {
+        try { return JSON.parse(localStorage.getItem('neoforge_gen_form_state') || '{}'); }
+        catch (_) { return {}; }
+      })();
+
+      const names = new Set(DEFAULT_HIRES_UPSCALERS);
+
+      if (Array.isArray(localModelsList)) {
+        localModelsList.forEach(m => {
+          const t = String(m.model_type || '').toLowerCase();
+          if (t.includes('esrgan') || t.includes('upscaler') || t.includes('swinir') || t.includes('realesrgan')) {
+            const cleanName = String(m.name || '').replace(/\.(pth|pt|safetensors|bin|onnx)$/i, '').trim();
+            if (cleanName) names.add(cleanName);
+          }
+        });
+      }
+
+      if (savedState.hr_upscaler && String(savedState.hr_upscaler).trim()) {
+        names.add(String(savedState.hr_upscaler).trim());
+      }
+      if (prevVal && String(prevVal).trim()) {
+        names.add(String(prevVal).trim());
+      }
+
+      const sortedNames = Array.from(names).sort((a, b) => {
+        if (a === 'Latent') return -1;
+        if (b === 'Latent') return 1;
+        return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+      });
+
+      upSel.innerHTML = sortedNames
+        .map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`)
+        .join('');
+
+      const targetVal = prevVal || savedState.hr_upscaler || 'Latent';
+      if (targetVal && Array.from(upSel.options).some(o => o.value === targetVal)) {
+        upSel.value = targetVal;
+      }
+    }
+
+    const DEFAULT_SAMPLERS = [
+      'Euler a', 'Euler', 'LMS', 'Heun', 'DPM2', 'DPM2 a', 'DPM++ 2S a', 'DPM++ 2M', 'DPM++ SDE',
+      'DPM++ 2M SDE', 'DPM++ 3M SDE', 'DPM fast', 'DPM adaptive',
+      'LMS Karras', 'DPM2 Karras', 'DPM2 a Karras', 'DPM++ 2S a Karras', 'DPM++ 2M Karras',
+      'DPM++ SDE Karras', 'DPM++ 2M SDE Karras', 'DPM++ 3M SDE Karras',
+      'DDIM', 'PLMS', 'UniPC', 'Restart'
+    ];
+
+    function populateSamplersFromLocal() {
+      const sel = document.getElementById('gen-sampler');
+      if (!sel) return;
+
+      const prevVal = sel.value;
+      const savedState = (() => {
+        try { return JSON.parse(localStorage.getItem('neoforge_gen_form_state') || '{}'); }
+        catch (_) { return {}; }
+      })();
+
+      const names = new Set(DEFAULT_SAMPLERS);
+      if (savedState.sampler && String(savedState.sampler).trim()) {
+        names.add(String(savedState.sampler).trim());
+      }
+      if (prevVal && String(prevVal).trim()) {
+        names.add(String(prevVal).trim());
+      }
+
+      sel.innerHTML = Array.from(names)
+        .map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`)
+        .join('');
+
+      const targetVal = prevVal || savedState.sampler || 'Euler a';
+      if (targetVal && Array.from(sel.options).some(o => o.value === targetVal)) {
+        sel.value = targetVal;
+      }
+    }
+
     function populateCheckpointsFromLocal() {
+      populateHiresUpscalersFromLocal();
+      populateSamplersFromLocal();
       const sel = document.getElementById('gen-checkpoint-select');
       if (!sel) return;
       const ckpts = localModelsList.filter(m => {
@@ -1257,7 +1408,7 @@
           });
         } catch (_) {}
 
-        const [modelsRaw, optsRaw, upscalersRaw] = await Promise.all([
+        const [modelsRaw, optsRaw, upscalersRaw, samplersRaw] = await Promise.all([
           tauriInvoke('webui_api_request', {
             port: detectedWebUiPort,
             method: 'GET',
@@ -1276,6 +1427,13 @@
             port: detectedWebUiPort,
             method: 'GET',
             endpoint: '/sdapi/v1/upscalers',
+            body: null,
+            timeout_secs: 15
+          }).catch(() => null),
+          tauriInvoke('webui_api_request', {
+            port: detectedWebUiPort,
+            method: 'GET',
+            endpoint: '/sdapi/v1/samplers',
             body: null,
             timeout_secs: 15
           }).catch(() => null)
@@ -1317,9 +1475,35 @@
           const upSel = document.getElementById('gen-hr-upscaler');
           if (Array.isArray(ups) && ups.length > 0 && upSel) {
             const prevUp = upSel.value;
-            upSel.innerHTML = ups.map(u => `<option value="${escapeHtml(u.name)}">${escapeHtml(u.name)}</option>`).join('');
+            const merged = new Set(Array.from(upSel.options).map(o => o.value));
+            ups.forEach(u => {
+              if (u && u.name) merged.add(String(u.name).trim());
+            });
+            const ordered = Array.from(merged).filter(Boolean).sort((a, b) => {
+              if (a === 'Latent') return -1;
+              if (b === 'Latent') return 1;
+              return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+            });
+            upSel.innerHTML = ordered.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
             if (Array.from(upSel.options).some(o => o.value === prevUp)) {
               upSel.value = prevUp;
+            }
+          }
+        }
+
+        if (samplersRaw) {
+          const samplers = JSON.parse(samplersRaw);
+          const samSel = document.getElementById('gen-sampler');
+          if (Array.isArray(samplers) && samplers.length > 0 && samSel) {
+            const prevSam = samSel.value;
+            const merged = new Set(Array.from(samSel.options).map(o => o.value));
+            samplers.forEach(s => {
+              if (s && s.name) merged.add(String(s.name).trim());
+            });
+            const ordered = Array.from(merged).filter(Boolean);
+            samSel.innerHTML = ordered.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+            if (Array.from(samSel.options).some(o => o.value === prevSam)) {
+              samSel.value = prevSam;
             }
           }
         }
@@ -1489,9 +1673,13 @@
       const activeKey = localStorage.getItem('neoforge_active_preset_txt2img') || activeConfigPresetKey;
       const presetData = txtPresets[activeKey] || {};
 
-      const baseSteps = Math.max(1, parseInt(presetData.txt2img_steps || '28', 10));
-      const baseCfg = Number(presetData.txt2img_cfg_scale ?? 7);
-      const samplerName = presetData.txt2img_sampling || 'Euler a';
+      const quickSampler = document.getElementById('gen-sampler')?.value || '';
+      const quickSteps = parseInt(document.getElementById('gen-steps')?.value || '', 10);
+      const quickCfg = parseFloat(document.getElementById('gen-cfg')?.value || '');
+
+      const baseSteps = Number.isFinite(quickSteps) && quickSteps > 0 ? quickSteps : Math.max(1, parseInt(presetData.txt2img_steps || '28', 10));
+      const baseCfg = Number.isFinite(quickCfg) && quickCfg > 0 ? quickCfg : Number(presetData.txt2img_cfg_scale ?? 7);
+      const samplerName = quickSampler || presetData.txt2img_sampling || 'Euler a';
       const schedulerName = presetData.txt2img_scheduler || 'Automatic';
       const denoising = Number(presetData.txt2img_denoising_strength ?? 0.45);
       const alwaysonScripts = buildAlwaysOnScriptsFromPreset(presetData);
@@ -2419,7 +2607,7 @@
         }
         isStarting = true;
         autoOpenedBrowserThisRun = false;
-        const args = (document.getElementById('launch-args-input')?.value || '').trim();
+        const args = getCurrentCliArgsString();
         const hideWindow = document.getElementById('setting-no-window')?.checked ?? true;
 
         document.getElementById('status-dot').className = 'w-3 h-3 rounded-full bg-amber-400 animate-ping shrink-0';
@@ -2635,6 +2823,22 @@
       }
       if (presetData.txt2img_hr_scale !== undefined) {
         syncHrField('scale', presetData.txt2img_hr_scale, false);
+      }
+      if (presetData.txt2img_sampling && document.getElementById('gen-sampler')) {
+        const samSel = document.getElementById('gen-sampler');
+        if (!Array.from(samSel.options).some(o => o.value === presetData.txt2img_sampling)) {
+          const opt = document.createElement('option');
+          opt.value = presetData.txt2img_sampling;
+          opt.textContent = presetData.txt2img_sampling;
+          samSel.appendChild(opt);
+        }
+        samSel.value = presetData.txt2img_sampling;
+      }
+      if (presetData.txt2img_steps !== undefined) {
+        syncGenField('steps', presetData.txt2img_steps, false);
+      }
+      if (presetData.txt2img_cfg_scale !== undefined) {
+        syncGenField('cfg', presetData.txt2img_cfg_scale, false);
       }
       saveGenFormState();
 
@@ -3642,6 +3846,8 @@
     // ==================== 啟動初始化 ====================
     window.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
+      populateHiresUpscalersFromLocal();
+      populateSamplersFromLocal();
       restoreGenFormState();
 
       let appConfig = null;
@@ -3737,6 +3943,13 @@
           } catch (_) {}
         }
       }
+
+      // 路徑與本機模型清單同步完成後，重新整理一次放大模型／採樣器下拉選單，
+      // 並主動嘗試向可能已在背景執行中的 WebUI 做一次完整刷新，
+      // 避免每次開啟啟動器都要手動按「重新整理模型清單」才會看到完整清單。
+      populateHiresUpscalersFromLocal();
+      populateSamplersFromLocal();
+      refreshWebUiCheckpoints(false);
 
       pollSystemMetrics();
       setInterval(pollSystemMetrics, 3500);

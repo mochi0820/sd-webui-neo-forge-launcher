@@ -969,45 +969,75 @@ fn start_webui(
     Ok("WebUI 已成功在背景啟動".to_string())
 }
 
+// 共用：依設定檔中記錄的 webui-user.bat 所在目錄，掃描「整台機器」上的行程並強制終止所有相關的
+// python / cmd 行程。之所以不只靠「追蹤到的子行程」樹狀終止，是因為：
+//   1. 啟動器重開後，新的一次執行根本沒有追蹤到任何子行程（WebUiProcessState.child 會是 None），
+//      但背景可能仍殘留著上次啟動、尚未被關閉的 WebUI／Python 行程；
+//   2. 部分擴充套件或 WebUI 子行程啟動時可能脫離原本的行程樹（不會被 taskkill /T 一併砍掉）。
+// 用命令列字串比對 bat 所在目錄，可以不管行程是否還掛在原本的樹狀結構底下都抓得到。
+fn kill_webui_processes_by_config_dir(app: &AppHandle) -> bool {
+    let mut killed_any = false;
+
+    let bat_path = get_config_file_path(app)
+        .ok()
+        .and_then(|cfg_path| fs::read_to_string(&cfg_path).ok())
+        .and_then(|raw| serde_json::from_str::<LauncherConfig>(&raw).ok())
+        .map(|cfg| cfg.bat_path.trim().to_string())
+        .unwrap_or_default();
+
+    if bat_path.is_empty() {
+        return false;
+    }
+
+    let dir = match Path::new(&bat_path).parent() {
+        Some(d) => d,
+        None => return false,
+    };
+    let dir_str = dir.to_string_lossy().replace('\'', "''");
+    let ps_kill = format!(
+        r#"$targetDir = '{}'.ToLower(); Get-CimInstance Win32_Process | Where-Object {{ ($_.Name -eq 'python.exe' -or $_.Name -eq 'python3.exe' -or $_.Name -eq 'pythonw.exe' -or $_.Name -eq 'cmd.exe') -and ($_.CommandLine -and $_.CommandLine.ToLower().Contains($targetDir)) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"#,
+        dir_str
+    );
+
+    // 執行兩輪、中間短暫延遲：部分子行程（例如延遲啟動的擴充套件 worker）
+    // 可能在第一輪砍完後才完全冒出來，第二輪可以把漏網之魚一併清掉。
+    for attempt in 0..2 {
+        let out = Command::new("powershell")
+            .args(["-NoProfile", "-Command", &ps_kill])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        if let Ok(o) = out {
+            if o.status.success() {
+                killed_any = true;
+            }
+        }
+        if attempt == 0 {
+            thread::sleep(Duration::from_millis(400));
+        }
+    }
+
+    killed_any
+}
+
 // 9. 停止 WebUI 與所有衍生 Python 子行程
 #[tauri::command]
 fn stop_webui(app: AppHandle, state: State<'_, WebUiProcessState>) -> Result<String, String> {
-    let mut guard = state.child.lock().map_err(|e| e.to_string())?;
     let mut killed_any = false;
-    if let Some(mut child) = guard.take() {
-        let pid = child.id();
-        let _ = Command::new("taskkill")
-            .args(["/F", "/T", "/PID", &pid.to_string()])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output();
-        let _ = child.kill();
-        killed_any = true;
+    {
+        let mut guard = state.child.lock().map_err(|e| e.to_string())?;
+        if let Some(mut child) = guard.take() {
+            let pid = child.id();
+            let _ = Command::new("taskkill")
+                .args(["/F", "/T", "/PID", &pid.to_string()])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+            let _ = child.kill();
+            killed_any = true;
+        }
     }
 
-    if let Ok(cfg_path) = get_config_file_path(&app) {
-        if let Ok(raw) = fs::read_to_string(&cfg_path) {
-            if let Ok(cfg) = serde_json::from_str::<LauncherConfig>(&raw) {
-                let bat = cfg.bat_path.trim();
-                if !bat.is_empty() {
-                    if let Some(dir) = Path::new(bat).parent() {
-                        let dir_str = dir.to_string_lossy().replace('\'', "''");
-                        let ps_kill = format!(
-                            r#"$targetDir = '{}'.ToLower(); Get-CimInstance Win32_Process | Where-Object {{ ($_.Name -eq 'python.exe' -or $_.Name -eq 'python3.exe' -or $_.Name -eq 'cmd.exe') -and ($_.CommandLine -and $_.CommandLine.ToLower().Contains($targetDir)) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"#,
-                            dir_str
-                        );
-                        let out = Command::new("powershell")
-                            .args(["-NoProfile", "-Command", &ps_kill])
-                            .creation_flags(CREATE_NO_WINDOW)
-                            .output();
-                        if let Ok(o) = out {
-                            if o.status.success() {
-                                killed_any = true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    if kill_webui_processes_by_config_dir(&app) {
+        killed_any = true;
     }
 
     if killed_any {
@@ -1721,34 +1751,17 @@ pub fn run() {
             read_webui_ui_config
         ])
         .on_window_event(|window, event| {
+            // 不論是使用者按下視窗的關閉鈕（CloseRequested），還是視窗已被系統銷毀
+            // （Destroyed，例如被工作管理員直接關閉主行程前的收尾），都強制跑一次完整的
+            // WebUI／Python 行程清理，確保「直接關閉啟動器」一定會一併終止背景服務，
+            // 不會留下孤兒行程導致下次重開啟動器後按「停止服務」卻停不掉。
             if matches!(event, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
                 let app_handle = window.app_handle().clone();
                 let state = window.state::<WebUiProcessState>();
                 let _ = stop_webui(app_handle, state);
+
                 let watcher_state = window.state::<OutputWatcherState>();
                 let _ = stop_output_watcher(watcher_state);
-
-                let app = window.app_handle();
-                if let Ok(cfg_path) = get_config_file_path(&app) {
-                    if let Ok(raw) = fs::read_to_string(&cfg_path) {
-                        if let Ok(cfg) = serde_json::from_str::<LauncherConfig>(&raw) {
-                            let bat = cfg.bat_path.trim();
-                            if !bat.is_empty() {
-                                if let Some(dir) = Path::new(bat).parent() {
-                                    let dir_str = dir.to_string_lossy().replace('\'', "''");
-                                    let ps_kill = format!(
-                                        r#"$targetDir = '{}'.ToLower(); Get-CimInstance Win32_Process | Where-Object {{ ($_.Name -eq 'python.exe' -or $_.Name -eq 'python3.exe' -or $_.Name -eq 'cmd.exe') -and ($_.CommandLine -and $_.CommandLine.ToLower().Contains($targetDir)) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"#,
-                                        dir_str
-                                    );
-                                    let _ = Command::new("powershell")
-                                        .args(["-NoProfile", "-Command", &ps_kill])
-                                        .creation_flags(CREATE_NO_WINDOW)
-                                        .output();
-                                }
-                            }
-                        }
-                    }
-                }
             }
         })
         .run(tauri::generate_context!())

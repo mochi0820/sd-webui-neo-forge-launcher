@@ -3418,11 +3418,7 @@
 
       try {
         if (notify && tauriInvoke && mappedPaths.models_dir) {
-          const scopeLabel = currentModelFilter === 'ALL'
-            ? '全部模型目錄'
-            : (currentModelSubFilter && currentModelSubFilter !== 'ALL' && currentModelSubFilter !== '__ROOT__'
-                ? `${currentModelFilter}/${currentModelSubFilter}`
-                : currentModelFilter);
+          const scopeLabel = '全部模型目錄';
 
           showToast(`開始掃描「${scopeLabel}」SHA256 並向 Civitai 下載資訊與縮圖（詳細進度可於啟動控制台檢視）...`, 'info');
           appendConsoleLog(`[Civitai Helper] 觸發 Reload 掃描（範圍：${scopeLabel}）...`, 'text-cyan-300');
@@ -3430,8 +3426,8 @@
           try {
             const summary = await tauriInvoke('scan_civitai_models', {
               modelsDir: mappedPaths.models_dir,
-              filterType: currentModelFilter,
-              subFolder: currentModelSubFilter
+              filterType: 'ALL',
+              subFolder: 'ALL'
             });
             if (summary) {
               showToast(
@@ -3874,21 +3870,24 @@
     let lastGlobalWheelTs = 0;
 
     function handleGlobalWheelPagination(ev) {
+      const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [];
       const target = ev.target instanceof Element ? ev.target : null;
-      if (!target) return;
+      if (!target && path.length === 0) return;
 
       for (const item of WHEEL_PAGER_TARGETS) {
         const container = document.getElementById(item.id);
-        if (container && container.contains(target)) {
-          const dy = ev.deltaY || 0;
-          const dx = ev.deltaX || 0;
+        const hit = Boolean(container && ((target && container.contains(target)) || path.includes(container)));
+        if (hit) {
+          const dy = Number(ev.deltaY) || 0;
+          const dx = Number(ev.deltaX) || 0;
           const primary = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
           if (primary === 0) return;
 
-          ev.preventDefault();
+          if (ev.cancelable) ev.preventDefault();
+          ev.stopPropagation();
 
           const now = Date.now();
-          if (now - lastGlobalWheelTs < 90) return;
+          if (now - lastGlobalWheelTs < 80) return;
           lastGlobalWheelTs = now;
 
           item.fn(primary > 0 ? 1 : -1);
@@ -4012,6 +4011,7 @@
       populateSamplersFromLocal();
       refreshWebUiCheckpoints(false);
 
+      initAllWheelPagers();
       pollSystemMetrics();
       setInterval(pollSystemMetrics, 3500);
       pollWebUiLiveProgress();

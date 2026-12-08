@@ -1809,18 +1809,8 @@ async fn scan_civitai_models(
             return Err(format!("找不到模型目錄: {}", modelsDir));
         }
 
-        let target_dir = match filterType.as_deref() {
-            Some(ft) if !ft.is_empty() && ft != "ALL" => {
-                let cat_dir = base.join(ft);
-                match subFolder.as_deref() {
-                    Some(sf) if !sf.is_empty() && sf != "ALL" && sf != "__ROOT__" => {
-                        cat_dir.join(sf.replace('/', "\\"))
-                    }
-                    _ => cat_dir,
-                }
-            }
-            _ => base.to_path_buf(),
-        };
+        let _ = (filterType, subFolder);
+        let target_dir = base.to_path_buf();
 
         let valid_exts = ["safetensors", "ckpt", "pt", "pth", "bin", "gguf"];
         let img_exts = ["png", "jpg", "jpeg", "webp"];
@@ -1925,11 +1915,56 @@ async fn scan_civitai_models(
             let stem_str = stem.replace('\'', "''");
             let ps_script = format!(
                 r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{{ 'User-Agent' = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) SD-WebUI-Civitai-Helper' }}
 $url = 'https://civitai.com/api/v1/model-versions/by-hash/{}'
+
+function Fetch-CivitaiJson([string]$targetUrl) {{
+    try {{
+        return Invoke-RestMethod -Uri $targetUrl -Headers $headers -TimeoutSec 25
+    }} catch {{
+        $exMsg = $_.Exception.Message
+        if ($exMsg -match '404') {{ throw 'HTTP_404' }}
+        # 備援方案 1：改用 .NET HttpClient（支援系統代理伺服器與較佳 TLS 協商）
+        try {{
+            $handler = New-Object System.Net.Http.HttpClientHandler
+            $handler.UseProxy = $true
+            $handler.Proxy = [System.Net.WebRequest]::GetSystemWebProxy()
+            $handler.Proxy.Credentials = [System.Net.CredentialCache]::DefaultCredentials
+            $client = New-Object System.Net.Http.HttpClient($handler)
+            $client.Timeout = [TimeSpan]::FromSeconds(25)
+            $client.DefaultRequestHeaders.UserAgent.ParseAdd('SD-WebUI-Civitai-Helper')
+            $rawText = $client.GetStringAsync($targetUrl).GetAwaiter().GetResult()
+            if ($rawText) {{ return ($rawText | ConvertFrom-Json) }}
+        }} catch {{}}
+        # 備援方案 2：呼叫 Windows 內建 curl.exe
+        try {{
+            $curlRaw = & curl.exe -sL --max-time 25 -A 'SD-WebUI-Civitai-Helper' $targetUrl
+            if ($curlRaw -and $curlRaw.Trim().StartsWith('{{')) {{
+                return ($curlRaw | ConvertFrom-Json)
+            }}
+        }} catch {{}}
+        throw $exMsg
+    }}
+}}
+
+function Download-CivitaiPreview([string]$imgUrl, [string]$outImg) {{
+    try {{
+        Invoke-WebRequest -Uri $imgUrl -Headers $headers -OutFile $outImg -TimeoutSec 30
+        return $true
+    }} catch {{
+        try {{
+            & curl.exe -sL --max-time 30 -A 'SD-WebUI-Civitai-Helper' -o $outImg $imgUrl
+            if ((Test-Path $outImg) -and ((Get-Item $outImg).Length -gt 0)) {{ return $true }}
+        }} catch {{}}
+        return $false
+    }}
+}}
+
 try {{
-    $resp = Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec 25
+    $resp = Fetch-CivitaiJson -targetUrl $url
     if (-not $resp) {{ Write-Output 'NOT_FOUND'; exit 0 }}
     $trained = ''
     if ($resp.trainedWords) {{ $trained = ($resp.trainedWords -join ', ') }}
@@ -1950,14 +1985,31 @@ try {{
         $ext = 'png'
         if ($imgUrl -match '\.(jpg|jpeg|webp|png)(\?|$)') {{ $ext = $Matches[1].ToLower() }}
         $outImg = Join-Path '{}' ('{}.preview.' + $ext)
-        Invoke-WebRequest -Uri $imgUrl -Headers $headers -OutFile $outImg -TimeoutSec 30
-        Write-Output ('OK|' + $outImg)
+        if (Download-CivitaiPreview -imgUrl $imgUrl -outImg $outImg) {{
+            Write-Output ('OK|' + $outImg)
+        }} else {{
+            Write-Output 'OK_INFO_ONLY_IMG_ERR'
+        }}
     }} else {{
         Write-Output 'OK_NO_IMG'
     }}
 }} catch {{
     $msg = $_.Exception.Message
-    if ($msg -match '404') {{ Write-Output 'NOT_FOUND' }} else {{ Write-Output ('ERR|' + $msg) }}
+    if (-not $msg) {{ $msg = [string]$_ }}
+    if ($msg -match 'HTTP_404' -or $msg -match '404') {{
+        Write-Output 'NOT_FOUND'
+    }} else {{
+        $dnsOk = $false
+        try {{
+            $null = [System.Net.Dns]::GetHostAddresses('civitai.com')
+            $dnsOk = $true
+        }} catch {{}}
+        if (-not $dnsOk) {{
+            Write-Output ('ERR|DNS 無法解析 civitai.com（請檢查網路連線、VPN／Proxy 或改用 Cloudflare DNS 1.1.1.1 / Google DNS 8.8.8.8）：' + $msg)
+        }} else {{
+            Write-Output ('ERR|' + $msg)
+        }}
+    }}
 }}
 "#,
                 hash, info_str, parent_str, stem_str

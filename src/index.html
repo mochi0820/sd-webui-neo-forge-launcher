@@ -435,18 +435,20 @@
             </div>
           </div>
 
-          <!-- 1b. VAE 選擇 -->
-          <div class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0">
+          <!-- 1b. VAE / Text Encoder（可複選） -->
+          <div id="vae-card" class="glass-card rounded-2xl p-2.5 flex flex-col gap-1.5 shrink-0 relative" style="z-index: 30;">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
                 <i data-lucide="palette" class="w-3.5 h-3.5 accent-text"></i>
-                VAE
+                VAE / Text Encoder
               </span>
               <span id="vae-sync-badge" class="text-[10px] font-mono text-slate-400">未連線</span>
             </div>
-            <select id="gen-vae-select" onchange="onSelectVae(this.value)" class="w-full min-w-0 bg-[#0b0e16] border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-blue-500 truncate">
-              <option value="">自動 / 模型內建</option>
-            </select>
+            <button id="gen-vae-button" type="button" onclick="toggleVaeMenu()" class="w-full min-w-0 bg-[#0b0e16] border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-mono text-slate-200 text-left flex items-center gap-1.5 hover:border-blue-500">
+              <span id="gen-vae-summary" class="flex-1 min-w-0 break-all max-h-12 overflow-y-auto thin-scroll">自動 / 模型內建</span>
+              <span class="shrink-0 text-slate-500">▾</span>
+            </button>
+            <div id="gen-vae-menu" class="hidden thin-scroll absolute left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-600 bg-[#0b0e16] p-1 shadow-2xl"></div>
           </div>
 
           <!-- 2. 正向提示詞（自動載入 ui-config.json 內的 txt2img 提示詞） -->
@@ -1387,23 +1389,33 @@
       }
     }
 
-    // ==================== VAE 選擇 ====================
-    let vaeApiMode = null; // 'modules' (Forge) | 'sd_vae' (A1111) | null (未連線)
-    let vaeItems = [];
-    let currentVaeValue = '';
+    // ==================== VAE / Text Encoder 複選 ====================
+    const VAE_MODULE_FOLDERS = ['vae', 'text_encoder', 'text_encoders', 'clip'];
+    let vaeConnected = false;
+    let vaeApiNames = [];
+    let vaeSelected = readPendingVae() || [];
+    let vaeApplyQueue = Promise.resolve();
 
-    const vaeBaseName = (p) => String(p || '').split(/[\\/]/).pop().toLowerCase();
+    function readPendingVae() {
+      try {
+        const v = JSON.parse(localStorage.getItem('neoforge_vae_pending') || 'null');
+        return Array.isArray(v) ? v : null;
+      } catch (_) {
+        return null;
+      }
+    }
 
-    function renderVaeOptions(items, selected) {
-      const sel = document.getElementById('gen-vae-select');
-      if (!sel) return;
-      vaeItems = items;
-      sel.innerHTML = '<option value="">自動 / 模型內建</option>' + items
-        .map(v => `<option value="${escapeHtml(v.value)}">${escapeHtml(v.label)}</option>`)
-        .join('');
-      const match = items.find(v => selected && vaeBaseName(v.value) === vaeBaseName(selected));
-      sel.value = match ? match.value : '';
-      currentVaeValue = sel.value;
+    function vaeBaseName(p) {
+      return String(p || '').split(/[\\/]/).pop();
+    }
+
+    // 清單來源：本機 models 資料夾 + WebUI 回報 + 目前已選取
+    function vaeNameList() {
+      const local = localModelsList
+        .filter(m => VAE_MODULE_FOLDERS.includes(m.model_type.toLowerCase()))
+        .map(m => m.name);
+      return [...new Set([...local, ...vaeApiNames, ...vaeSelected])]
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
     }
 
     function setVaeBadge(text, color) {
@@ -1413,81 +1425,114 @@
       badge.className = `text-[10px] font-mono ${color}`;
     }
 
-    function populateVaeFromLocal() {
-      if (vaeApiMode) return;
-      const items = localModelsList
-        .filter(m => m.model_type.toLowerCase() === 'vae')
-        .map(m => ({ label: m.name, value: m.sub_folder ? `${m.sub_folder}/${m.name}` : m.name }));
-      renderVaeOptions(items, currentVaeValue);
-      if (items.length) setVaeBadge('本機清單', 'text-slate-400');
+    function renderVae() {
+      const menu = document.getElementById('gen-vae-menu');
+      const summary = document.getElementById('gen-vae-summary');
+      if (!menu || !summary) return;
+      const names = vaeNameList();
+      summary.textContent = vaeSelected.length ? vaeSelected.join('、') : '自動 / 模型內建';
+      menu.innerHTML = names.length
+        ? names.map(n => `<label class="flex items-start gap-2 px-2 py-1.5 rounded-lg text-[11px] font-mono text-slate-200 hover:bg-slate-800 cursor-pointer">
+              <input type="checkbox" value="${escapeHtml(n)}" ${vaeSelected.includes(n) ? 'checked' : ''} onchange="onToggleVae(this)" class="mt-0.5 shrink-0 accent-blue-500">
+              <span class="min-w-0 break-all">${escapeHtml(n)}</span>
+            </label>`).join('')
+        : '<div class="px-2 py-2 text-[11px] text-slate-500">找不到 VAE 或 Text Encoder 檔案</div>';
     }
 
-    async function fetchVaeList(endpoint) {
-      try {
-        const raw = await tauriInvoke('webui_api_request', {
-          port: detectedWebUiPort, method: 'GET', endpoint, body: null, timeout_secs: 15
-        });
-        const list = JSON.parse(raw || 'null');
-        return Array.isArray(list) ? list : null;
-      } catch (_) {
-        return null;
+    function populateVaeFromLocal() {
+      renderVae();
+      if (!vaeConnected) setVaeBadge(`本機 ${vaeNameList().length} 個`, 'text-slate-400');
+    }
+
+    function showVaeLoadedState() {
+      setVaeBadge(vaeSelected.length ? `已載入 ${vaeSelected.length} 個` : '模型內建', 'text-emerald-400');
+    }
+
+    function toggleVaeMenu() {
+      document.getElementById('gen-vae-menu')?.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!document.getElementById('vae-card')?.contains(e.target)) {
+        document.getElementById('gen-vae-menu')?.classList.add('hidden');
       }
+    });
+
+    async function webuiOptions() {
+      return JSON.parse(await tauriInvoke('webui_api_request', {
+        port: detectedWebUiPort, method: 'GET', endpoint: '/sdapi/v1/options', body: null, timeout_secs: 15
+      }));
+    }
+
+    async function postVaeModules(names, opts) {
+      const body = { forge_additional_modules: names };
+      if (opts.sd_model_checkpoint) body.sd_model_checkpoint = opts.sd_model_checkpoint;
+      await tauriInvoke('webui_api_request', {
+        port: detectedWebUiPort, method: 'POST', endpoint: '/sdapi/v1/options',
+        body: JSON.stringify(body), timeout_secs: 60
+      });
     }
 
     async function syncVaeFromWebUi(opts) {
-      let list = await fetchVaeList('/sdapi/v1/sd-modules');
-      if (list) {
-        vaeApiMode = 'modules';
-        // sd-modules 同時包含文字編碼器，這裡只列出 VAE
-        const items = list
-          .filter(m => !/[\\/](text_encoder|clip)[\\/]/i.test(m.filename || ''))
-          .map(m => ({ label: m.model_name, value: m.filename || m.model_name }));
-        const loaded = opts.forge_additional_modules || [];
-        const active = loaded.find(p => items.some(v => vaeBaseName(v.value) === vaeBaseName(p)));
-        renderVaeOptions(items, active);
+      try {
+        const list = JSON.parse(await tauriInvoke('webui_api_request', {
+          port: detectedWebUiPort, method: 'GET', endpoint: '/sdapi/v1/sd-modules', body: null, timeout_secs: 15
+        }));
+        if (Array.isArray(list)) vaeApiNames = list.map(m => vaeBaseName(m.filename || m.model_name)).filter(Boolean);
+      } catch (_) {} // 取不到時沿用本機清單
+
+      vaeConnected = true;
+      const pending = readPendingVae();
+      if (pending) {
+        // 啟動前先勾選的項目，連線後套用
+        try {
+          await postVaeModules(pending, opts);
+          localStorage.removeItem('neoforge_vae_pending');
+          vaeSelected = pending;
+        } catch (err) {
+          setVaeBadge('套用失敗', 'text-rose-400');
+          renderVae();
+          return;
+        }
       } else {
-        list = await fetchVaeList('/sdapi/v1/sd-vae');
-        if (!list) return;
-        vaeApiMode = 'sd_vae';
-        renderVaeOptions(list.map(m => ({ label: m.model_name, value: m.model_name })), opts.sd_vae);
+        vaeSelected = (opts.forge_additional_modules || []).map(vaeBaseName);
       }
-      setVaeBadge(`已同步 ${vaeItems.length} 個`, 'text-emerald-400');
+      renderVae();
+      showVaeLoadedState();
     }
 
-    async function onSelectVae(value) {
-      const sel = document.getElementById('gen-vae-select');
-      if (!tauriInvoke || !vaeApiMode) {
-        if (sel) sel.value = currentVaeValue;
-        showToast('請先啟動 WebUI，再切換 VAE', 'warning');
-        return;
-      }
-      setVaeBadge('切換中...', 'text-amber-300');
-      try {
-        const opts = JSON.parse(await tauriInvoke('webui_api_request', {
-          port: detectedWebUiPort, method: 'GET', endpoint: '/sdapi/v1/options', body: null, timeout_secs: 15
-        }));
-        let body;
-        if (vaeApiMode === 'modules') {
-          // 保留已載入的文字編碼器，只替換 VAE
-          const kept = (opts.forge_additional_modules || [])
-            .filter(p => !vaeItems.some(v => vaeBaseName(v.value) === vaeBaseName(p)));
-          body = { forge_additional_modules: value ? [...kept, value] : kept };
-          if (opts.sd_model_checkpoint) body.sd_model_checkpoint = opts.sd_model_checkpoint;
-        } else {
-          body = { sd_vae: value || 'Automatic' };
+    function onToggleVae(box) {
+      vaeSelected = box.checked
+        ? [...vaeSelected.filter(n => n !== box.value), box.value]
+        : vaeSelected.filter(n => n !== box.value);
+      const wanted = [...vaeSelected];
+      localStorage.setItem('neoforge_vae_pending', JSON.stringify(wanted));
+      document.getElementById('gen-vae-summary').textContent = wanted.length ? wanted.join('、') : '自動 / 模型內建';
+      setVaeBadge('套用中...', 'text-amber-300');
+
+      // 依勾選順序逐次送出
+      vaeApplyQueue = vaeApplyQueue.then(async () => {
+        if (!tauriInvoke) return;
+        let opts;
+        try {
+          opts = await webuiOptions();
+        } catch (_) {
+          vaeConnected = false;
+          setVaeBadge('啟動後套用', 'text-slate-400');
+          return;
         }
-        await tauriInvoke('webui_api_request', {
-          port: detectedWebUiPort, method: 'POST', endpoint: '/sdapi/v1/options',
-          body: JSON.stringify(body), timeout_secs: 60
-        });
-        currentVaeValue = value;
-        setVaeBadge('已切換', 'text-emerald-400');
-        showToast(`已切換 VAE：${sel?.selectedOptions[0]?.textContent || '自動'}`, 'success');
-      } catch (err) {
-        if (sel) sel.value = currentVaeValue;
-        setVaeBadge('切換失敗', 'text-rose-400');
-        showToast(`切換 VAE 失敗：${err}`, 'warning');
-      }
+        try {
+          await postVaeModules(wanted, opts);
+          vaeConnected = true;
+          if (localStorage.getItem('neoforge_vae_pending') === JSON.stringify(wanted)) {
+            localStorage.removeItem('neoforge_vae_pending');
+            showVaeLoadedState();
+          }
+        } catch (err) {
+          setVaeBadge('套用失敗', 'text-rose-400');
+          showToast(`套用 VAE / Text Encoder 失敗：${err}`, 'warning');
+        }
+      });
     }
 
     function populateCheckpointsFromLocal() {
@@ -2680,7 +2725,7 @@
       isRunning = false;
       isStarting = false;
       checkpointsSyncedOnce = false;
-      vaeApiMode = null;
+      vaeConnected = false;
       setVaeBadge('未連線', 'text-slate-400');
       infiniteLoopStopRequested = true;
       genMode = 'idle';

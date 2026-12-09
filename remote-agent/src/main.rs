@@ -1,4 +1,4 @@
-use neoforge_remote_agent::{default_config_path, AgentConfig, AgentRuntime};
+use neoforge_remote_agent::{AgentConfig, AgentRuntime, default_config_path};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use tracing::{error, info};
@@ -17,18 +17,27 @@ fn main() -> ExitCode {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut config_path = default_config_path()?;
     let mut check_only = false;
-    let mut args = std::env::args().skip(1);
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--config" => config_path = PathBuf::from(args.next().ok_or("--config requires a path")?),
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--config" => {
+                index += 1;
+                let value = args.get(index).ok_or("--config requires a path")?;
+                config_path = PathBuf::from(value);
+            }
             "--check" => check_only = true,
-            "--help" | "-h" => { print_help(); return Ok(()); }
+            "--help" | "-h" => {
+                print_help();
+                return Ok(());
+            }
             "--version" | "-V" => {
                 println!("neoforge-remote-agent {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             unknown => return Err(format!("unknown argument: {unknown}").into()),
         }
+        index += 1;
     }
 
     let config = AgentConfig::load_or_create(&config_path)?;
@@ -57,8 +66,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 fn init_logging(level: &str) -> Result<(), Box<dyn std::error::Error>> {
     let filter = EnvFilter::try_new(level)?;
-    tracing_subscriber::fmt().json().with_env_filter(filter)
-        .with_target(true).try_init().map_err(|error| {
+    tracing_subscriber::fmt()
+        .json()
+        .with_env_filter(filter)
+        .with_target(true)
+        .try_init()
+        .map_err(|error| {
             error!(%error, "Unable to initialize structured logging");
             Box::<dyn std::error::Error>::from(error)
         })?;

@@ -4,12 +4,12 @@ param(
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
     [string]$ExecutablePath,
 
+    [ValidateRange(1, 300)]
     [int]$TimeoutSeconds = 30
 )
 
 $ErrorActionPreference = "Stop"
 $serviceName = "NeoForgeRemoteAgent"
-$serviceDisplayName = "Neo Forge Remote Agent"
 $resolvedExe = (Resolve-Path -LiteralPath $ExecutablePath).Path
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -48,10 +48,14 @@ try {
     New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 
     & $resolvedExe service install --config $configPath
+    # Detect a service created even if installation reports a later setup error.
+    $serviceCreated = $null -ne (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
     if ($LASTEXITCODE -ne 0) {
         throw "Service installation failed with exit code $LASTEXITCODE."
     }
-    $serviceCreated = $true
+    if (-not $serviceCreated) {
+        throw "Service installation returned success, but the service was not registered."
+    }
 
     & $resolvedExe service start
     if ($LASTEXITCODE -ne 0) {
@@ -91,7 +95,11 @@ finally {
                 Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
                 try { Wait-ServiceState "Stopped" } catch { Write-Warning $_ }
             }
+
             & $resolvedExe service uninstall
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning "Automatic cleanup failed. Inspect service '$serviceName' manually."
+            }
         }
     }
 }

@@ -3,7 +3,8 @@ use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 use windows_service::service::{
     ServiceAccess, ServiceControl, ServiceControlAccept, ServiceErrorControl, ServiceExitCode,
     ServiceInfo, ServiceStartType, ServiceState, ServiceStatus, ServiceType,
@@ -14,6 +15,8 @@ use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 
 const SERVICE_NAME: &str = "NeoForgeRemoteAgent";
 const SERVICE_DISPLAY_NAME: &str = "Neo Forge Remote Agent";
+const SERVICE_STOP_TIMEOUT: Duration = Duration::from_secs(30);
+const SERVICE_POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 windows_service::define_windows_service!(ffi_service_main, service_main);
 
@@ -30,16 +33,19 @@ pub fn run_command(args: &[String]) -> Result<(), Box<dyn std::error::Error + Se
             println!("Neo Forge Remote Agent service start requested.");
             Ok(())
         })?,
-        "stop" => with_service(ServiceAccess::STOP, |service| {
-            let status = service.query_status()?;
-            if status.current_state != ServiceState::Stopped {
-                service.stop()?;
-                println!("Neo Forge Remote Agent service stop requested.");
-            } else {
-                println!("Neo Forge Remote Agent service is already stopped.");
-            }
-            Ok(())
-        })?,
+        "stop" => with_service(
+            ServiceAccess::STOP | ServiceAccess::QUERY_STATUS,
+            |service| {
+                let status = service.query_status()?;
+                if status.current_state != ServiceState::Stopped {
+                    service.stop()?;
+                    println!("Neo Forge Remote Agent service stop requested.");
+                } else {
+                    println!("Neo Forge Remote Agent service is already stopped.");
+                }
+                Ok(())
+            },
+        )?,
         "status" => with_service(ServiceAccess::QUERY_STATUS, |service| {
             let status = service.query_status()?;
             println!("Service: {SERVICE_DISPLAY_NAME}");
@@ -125,11 +131,38 @@ fn install_service(config_path: &Path) -> Result<(), Box<dyn std::error::Error +
             | ServiceAccess::DELETE
             | ServiceAccess::CHANGE_CONFIG,
     )?;
-    service.set_description("Background agent for Neo Forge remote access.")?;
+
+    if let Err(error) = service.set_description("Background agent for Neo Forge remote access.") {
+        // Do not leave a half-configured service registration behind.
+        let _ = service.delete();
+        return Err(error.into());
+    }
+
     println!("Service installed with automatic startup.");
     println!("Configuration: {}", config_path.display());
     println!("Run neoforge-remote-agent service start to start it now.");
     Ok(())
+}
+
+fn wait_for_service_state(
+    service: &windows_service::service::Service,
+    expected: ServiceState,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let deadline = Instant::now() + SERVICE_STOP_TIMEOUT;
+    loop {
+        let status = service.query_status()?;
+        if status.current_state == expected {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(format!(
+                "timed out waiting for service state {expected:?}; current state is {:?}",
+                status.current_state
+            )
+            .into());
+        }
+        thread::sleep(SERVICE_POLL_INTERVAL);
+    }
 }
 
 fn uninstall_service() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -138,9 +171,15 @@ fn uninstall_service() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         SERVICE_NAME,
         ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE,
     )?;
-    if service.query_status()?.current_state != ServiceState::Stopped {
-        service.stop()?;
+
+    let status = service.query_status()?;
+    if status.current_state != ServiceState::Stopped {
+        if !matches!(status.current_state, ServiceState::StopPending) {
+            service.stop()?;
+        }
+        wait_for_service_state(&service, ServiceState::Stopped)?;
     }
+
     service.delete()?;
     drop(service);
     println!("Service removal requested. Agent configuration and data were preserved.");

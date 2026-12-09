@@ -73,7 +73,7 @@ fn init_logging(level: &str) -> Result<(), Box<dyn std::error::Error + Send + Sy
         .try_init()
         .map_err(|error| {
             error!(%error, "Unable to initialize structured logging");
-            Box::<dyn std::error::Error + Send + Sync>::from(error)
+            error
         })?;
     Ok(())
 }

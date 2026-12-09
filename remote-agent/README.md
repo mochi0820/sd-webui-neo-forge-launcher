@@ -30,7 +30,7 @@ Run the following commands from an elevated PowerShell terminal:
 .\neoforge-remote-agent.exe service uninstall
 ```
 
-Use `service install --config C:\\ProgramData\\NeoForge\\RemoteAgent\\agent.json` to select an explicit configuration path. Installation and service control require administrator privileges. The default service account is LocalSystem; the SCM stores the absolute executable path and starts the service automatically after reboot.
+Use `service install --config C:\\ProgramData\\NeoForge\\RemoteAgent\\agent.json` to select an explicit configuration path. Installation and service control require administrator privileges.\n\nTo run an end-to-end lifecycle smoke test on a Windows test machine, build the release executable and open an elevated PowerShell terminal:\n\n\`\`\`powershell\n.\\remote-agent\\scripts\\test-windows-service.ps1 -ExecutablePath .\\remote-agent\\target\\release\\neoforge-remote-agent.exe\n\`\`\`\n\nThe script refuses to run if a service with the production service name already exists. It installs a temporary test configuration, verifies Running and Stopped transitions, uninstalls the service, and checks that the configuration file was preserved. It does not modify an existing service installation. The default service account is LocalSystem; the SCM stores the absolute executable path and starts the service automatically after reboot.
 
 The service writes structured JSON logs to `<data_dir>\\logs\\remote-agent.log`. The service does not depend on an interactive desktop or the Tauri GUI. The service status command reports the SCM state and process ID; it is distinct from the Agent's internal health snapshot.
 

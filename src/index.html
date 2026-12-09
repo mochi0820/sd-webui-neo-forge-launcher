@@ -1616,7 +1616,9 @@
       if (genMode === 'normal' || genMode === 'infinite') {
         leftBtn.disabled = false;
         leftBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
-        leftBtn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span>停止生成</span>';
+        leftBtn.innerHTML = infiniteLoopStopRequested
+          ? '<i data-lucide="clock" class="w-3.5 h-3.5"></i><span>等待目前圖片完成…</span>'
+          : '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span>停止生成</span>';
 
         rightBtn.disabled = false;
         rightBtn.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition flex items-center justify-center gap-1.5 cursor-pointer';
@@ -1789,6 +1791,31 @@
       if (overlayEl) overlayEl.classList.add('hidden');
     }
 
+    // 將批次拆成單張請求，讓停止操作能精準地在目前圖片完成後生效。
+    async function submitTxt2ImgImages(payload) {
+      const totalImages = Math.max(1, Number(payload.n_iter || 1) * Number(payload.batch_size || 1));
+      const singlePayload = { ...payload, n_iter: 1, batch_size: 1 };
+      let completed = 0;
+
+      for (let i = 0; i < totalImages; i++) {
+        if (infiniteLoopStopRequested) break;
+
+        await tauriInvoke('webui_api_request', {
+          port: detectedWebUiPort,
+          method: 'POST',
+          endpoint: '/sdapi/v1/txt2img',
+          body: JSON.stringify(singlePayload),
+          timeout_secs: 600
+        });
+
+        completed++;
+        pollLatestOutputImage(false);
+        setTimeout(() => pollLatestOutputImage(false), 800);
+      }
+
+      return completed;
+    }
+
     async function handleLeftGenButtonClick() {
       if (!tauriInvoke) {
         showToast('請在 Tauri 桌面執行環境中使用生圖功能', 'warning');
@@ -1797,42 +1824,28 @@
 
       if (genMode === 'normal' || genMode === 'infinite') {
         infiniteLoopStopRequested = true;
-        try {
-          await tauriInvoke('webui_api_request', {
-            port: detectedWebUiPort,
-            method: 'POST',
-            endpoint: '/sdapi/v1/interrupt',
-            body: null,
-            timeout_secs: 10
-          });
-          showToast('已送出停止生成指令', 'warning');
-        } catch (err) {
-          showToast(`停止生成失敗：${err}`, 'warning');
-        }
+        updateGenerateButtonsUI();
+        showToast('已要求停止，等待目前圖片完成後結束生成', 'info');
         return;
       }
 
+      infiniteLoopStopRequested = false;
       genMode = 'normal';
       updateGenerateButtonsUI();
       saveGenFormState();
 
       try {
         const payload = buildTxt2ImgPayload();
-        await tauriInvoke('webui_api_request', {
-          port: detectedWebUiPort,
-          method: 'POST',
-          endpoint: '/sdapi/v1/txt2img',
-          body: JSON.stringify(payload),
-          timeout_secs: 600
-        });
-        clearLivePreviewPanel();
-        pollLatestOutputImage(false);
-        setTimeout(() => pollLatestOutputImage(false), 800);
+        await submitTxt2ImgImages(payload);
+        if (infiniteLoopStopRequested) {
+          showToast('目前圖片已完成，生成已停止', 'success');
+        }
       } catch (err) {
         showToast(`生成失敗（請確認 WebUI 已啟動且參數包含 --api）：${err}`, 'warning');
       } finally {
         clearLivePreviewPanel();
         genMode = 'idle';
+        infiniteLoopStopRequested = false;
         updateGenerateButtonsUI();
       }
     }
@@ -1868,16 +1881,8 @@
       while (!infiniteLoopStopRequested && genMode === 'infinite') {
         try {
           const payload = buildTxt2ImgPayload();
-          await tauriInvoke('webui_api_request', {
-            port: detectedWebUiPort,
-            method: 'POST',
-            endpoint: '/sdapi/v1/txt2img',
-            body: JSON.stringify(payload),
-            timeout_secs: 600
-          });
+          await submitTxt2ImgImages(payload);
           clearLivePreviewPanel();
-          pollLatestOutputImage(false);
-          setTimeout(() => pollLatestOutputImage(false), 600);
         } catch (err) {
           if (!infiniteLoopStopRequested) {
             showToast(`無限生成已中止：${err}`, 'warning');

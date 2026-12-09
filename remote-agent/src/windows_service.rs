@@ -18,7 +18,9 @@ const SERVICE_DISPLAY_NAME: &str = "Neo Forge Remote Agent";
 windows_service::define_windows_service!(ffi_service_main, service_main);
 
 pub fn run_command(args: &[String]) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let command = args.first().ok_or("expected service command: install, uninstall, start, stop, or status")?;
+    let command = args
+        .first()
+        .ok_or("expected service command: install, uninstall, start, stop, or status")?;
     let config_path = parse_config_path(&args[1..])?;
     match command.as_str() {
         "install" => install_service(&config_path)?,
@@ -99,9 +101,8 @@ fn install_service(
     if let Some(parent) = config_path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let manager = service_manager(
-        ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE,
-    )?;
+    let manager =
+        service_manager(ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)?;
     let info = ServiceInfo {
         name: OsString::from(SERVICE_NAME),
         display_name: OsString::from(SERVICE_DISPLAY_NAME),
@@ -168,7 +169,10 @@ fn run_service() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if let Some(parent) = log_path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let log_file = OpenOptions::new().create(true).append(true).open(&log_path)?;
+    let log_file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)?;
     let filter = tracing_subscriber::EnvFilter::try_new(&config.log_level)?;
     tracing_subscriber::fmt()
         .json()
@@ -217,17 +221,17 @@ fn run_service() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     Ok(())
 }
 
-fn service_status(
-    state: ServiceState,
-    accepted: ServiceControlAccept,
-) -> ServiceStatus {
+fn service_status(state: ServiceState, accepted: ServiceControlAccept) -> ServiceStatus {
     ServiceStatus {
         service_type: ServiceType::OWN_PROCESS,
         current_state: state,
         controls_accepted: accepted,
         exit_code: ServiceExitCode::Win32(0),
         checkpoint: 0,
-        wait_hint: if matches!(state, ServiceState::StartPending | ServiceState::StopPending) {
+        wait_hint: if matches!(
+            state,
+            ServiceState::StartPending | ServiceState::StopPending
+        ) {
             Duration::from_secs(10)
         } else {
             Duration::default()
@@ -236,14 +240,15 @@ fn service_status(
     }
 }
 
-fn service_config_path_from_args(
-) -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
+fn service_config_path_from_args() -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut index = 0;
     while index < args.len() {
         if args[index] == "--config" {
             index += 1;
-            return Ok(PathBuf::from(args.get(index).ok_or("--config requires a path")?));
+            return Ok(PathBuf::from(
+                args.get(index).ok_or("--config requires a path")?,
+            ));
         }
         index += 1;
     }

@@ -1793,27 +1793,19 @@
 
     // 將批次拆成單張請求，讓停止操作能精準地在目前圖片完成後生效。
     async function submitTxt2ImgImages(payload) {
-      const totalImages = Math.max(1, Number(payload.n_iter || 1) * Number(payload.batch_size || 1));
-      const singlePayload = { ...payload, n_iter: 1, batch_size: 1 };
-      let completed = 0;
+      // 保留 Forge 原生批次：一次提交完整 payload，不拆分 n_iter / batch_size。
+      // 停止旗標只阻止下一次請求，不中斷目前正在執行的 Forge 工作。
+      await tauriInvoke('webui_api_request', {
+        port: detectedWebUiPort,
+        method: 'POST',
+        endpoint: '/sdapi/v1/txt2img',
+        body: JSON.stringify(payload),
+        timeout_secs: 600
+      });
 
-      for (let i = 0; i < totalImages; i++) {
-        if (infiniteLoopStopRequested) break;
-
-        await tauriInvoke('webui_api_request', {
-          port: detectedWebUiPort,
-          method: 'POST',
-          endpoint: '/sdapi/v1/txt2img',
-          body: JSON.stringify(singlePayload),
-          timeout_secs: 600
-        });
-
-        completed++;
-        pollLatestOutputImage(false);
-        setTimeout(() => pollLatestOutputImage(false), 800);
-      }
-
-      return completed;
+      pollLatestOutputImage(false);
+      setTimeout(() => pollLatestOutputImage(false), 800);
+      return true;
     }
 
     async function handleLeftGenButtonClick() {
@@ -1825,7 +1817,7 @@
       if (genMode === 'normal' || genMode === 'infinite') {
         infiniteLoopStopRequested = true;
         updateGenerateButtonsUI();
-        showToast('已要求停止，等待目前圖片完成後結束生成', 'info');
+        showToast('已要求停止，等待本次 Forge 原生批次工作完成後結束生成', 'info');
         return;
       }
 
@@ -1838,7 +1830,7 @@
         const payload = buildTxt2ImgPayload();
         await submitTxt2ImgImages(payload);
         if (infiniteLoopStopRequested) {
-          showToast('目前圖片已完成，生成已停止', 'success');
+          showToast('本次 Forge 原生批次工作已完成，生成已停止', 'success');
         }
       } catch (err) {
         showToast(`生成失敗（請確認 WebUI 已啟動且參數包含 --api）：${err}`, 'warning');

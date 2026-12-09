@@ -14,7 +14,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
+fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut config_path = default_config_path()?;
     let mut check_only = false;
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -64,7 +64,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn init_logging(level: &str) -> Result<(), Box<dyn std::error::Error>> {
+fn init_logging(level: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let filter = EnvFilter::try_new(level)?;
     tracing_subscriber::fmt()
         .json()
@@ -73,7 +73,7 @@ fn init_logging(level: &str) -> Result<(), Box<dyn std::error::Error>> {
         .try_init()
         .map_err(|error| {
             error!(%error, "Unable to initialize structured logging");
-            Box::<dyn std::error::Error>::from(error)
+            Box::<dyn std::error::Error + Send + Sync>::from(error)
         })?;
     Ok(())
 }

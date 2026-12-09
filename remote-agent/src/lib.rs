@@ -5,8 +5,8 @@ use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
@@ -55,7 +55,7 @@ impl AgentConfig {
     /// Load JSON configuration, creating a default file on first launch.
     pub fn load_or_create(path: impl AsRef<Path>) -> Result<Self, AgentError> {
         let path = path.as_ref();
-        if let Some(parent) = path.parent() {
+        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
             fs::create_dir_all(parent)?;
         }
         let config = if path.exists() {
@@ -85,9 +85,10 @@ impl AgentConfig {
                 "forge_base_url must not contain embedded credentials".to_owned(),
             ));
         }
-        if !matches!(self.log_level.to_ascii_lowercase().as_str(),
-            "trace" | "debug" | "info" | "warn" | "error")
-        {
+        if !matches!(
+            self.log_level.to_ascii_lowercase().as_str(),
+            "trace" | "debug" | "info" | "warn" | "error"
+        ) {
             return Err(AgentError::InvalidConfig(
                 "log_level must be trace, debug, info, warn, or error".to_owned(),
             ));
@@ -148,7 +149,9 @@ pub struct AgentRuntime {
 }
 
 impl Default for AgentRuntime {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl AgentRuntime {
@@ -160,8 +163,10 @@ impl AgentRuntime {
     }
 
     pub fn start(&self) {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH)
-            .unwrap_or_default().as_secs();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
         self.started_at_unix_secs.store(now, Ordering::Release);
         self.status.store(RUNNING, Ordering::Release);
         info!("Remote Agent runtime started");
@@ -214,7 +219,10 @@ mod tests {
 
     #[test]
     fn rejects_non_http_forge_url() {
-        let config = AgentConfig { forge_base_url: "ftp://localhost:7860".into(), ..Default::default() };
+        let config = AgentConfig {
+            forge_base_url: "ftp://localhost:7860".into(),
+            ..Default::default()
+        };
         assert!(config.validate().is_err());
     }
 

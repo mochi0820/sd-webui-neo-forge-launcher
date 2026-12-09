@@ -17,6 +17,8 @@ const SERVICE_NAME: &str = "NeoForgeRemoteAgent";
 const SERVICE_DISPLAY_NAME: &str = "Neo Forge Remote Agent";
 const SERVICE_STOP_TIMEOUT: Duration = Duration::from_secs(30);
 const SERVICE_POLL_INTERVAL: Duration = Duration::from_millis(500);
+const SERVICE_START_WAIT_HINT: Duration = Duration::from_secs(30);
+const SERVICE_STOP_WAIT_HINT: Duration = Duration::from_secs(30);
 
 windows_service::define_windows_service!(ffi_service_main, service_main);
 
@@ -200,6 +202,46 @@ fn service_main(_arguments: Vec<OsString>) {
 }
 
 fn run_service() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    // Register before doing filesystem/configuration work so SCM can observe
+    // the service's startup state and any initialization failure.
+    let (shutdown_tx, shutdown_rx) = mpsc::channel::<()>();
+    let event_handler = move |control| -> ServiceControlHandlerResult {
+        match control {
+            ServiceControl::Stop | ServiceControl::Shutdown => {
+                let _ = shutdown_tx.send(());
+                ServiceControlHandlerResult::NoError
+            }
+            ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
+            _ => ServiceControlHandlerResult::NotImplemented,
+        }
+    };
+    let status_handle = service_control_handler::register(SERVICE_NAME, event_handler)?;
+    status_handle.set_service_status(service_status(
+        ServiceState::StartPending,
+        ServiceControlAccept::empty(),
+    ))?;
+
+    let result = run_service_after_startup(&status_handle, shutdown_rx);
+    if result.is_err() {
+        // The SCM must not be left believing the service is still starting or
+        // running when configuration, logging, or runtime initialization fails.
+        let _ = status_handle.set_service_status(ServiceStatus {
+            service_type: ServiceType::OWN_PROCESS,
+            current_state: ServiceState::Stopped,
+            controls_accepted: ServiceControlAccept::empty(),
+            exit_code: ServiceExitCode::Win32(1),
+            checkpoint: 0,
+            wait_hint: Duration::default(),
+            process_id: None,
+        });
+    }
+    result
+}
+
+fn run_service_after_startup(
+    status_handle: &windows_service::service_control_handler::ServiceStatusHandle,
+    shutdown_rx: mpsc::Receiver<()>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let config_path = service_config_path_from_args()?;
     let config = AgentConfig::load_or_create(&config_path)?;
     let log_path = config.data_dir.join("logs").join("remote-agent.log");
@@ -218,25 +260,12 @@ fn run_service() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .with_writer(log_file)
         .try_init()?;
 
-    let (shutdown_tx, shutdown_rx) = mpsc::channel::<()>();
-    let event_handler = move |control| -> ServiceControlHandlerResult {
-        match control {
-            ServiceControl::Stop | ServiceControl::Shutdown => {
-                let _ = shutdown_tx.send(());
-                ServiceControlHandlerResult::NoError
-            }
-            ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
-            _ => ServiceControlHandlerResult::NotImplemented,
-        }
-    };
-    let status_handle = service_control_handler::register(SERVICE_NAME, event_handler)?;
+    let runtime = AgentRuntime::new();
+    runtime.start();
     status_handle.set_service_status(service_status(
         ServiceState::Running,
         ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN,
     ))?;
-
-    let runtime = AgentRuntime::new();
-    runtime.start();
     tracing::info!(
         config_path = %config_path.display(),
         data_dir = %config.data_dir.display(),
@@ -259,20 +288,18 @@ fn run_service() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 }
 
 fn service_status(state: ServiceState, accepted: ServiceControlAccept) -> ServiceStatus {
+    let (checkpoint, wait_hint) = match state {
+        ServiceState::StartPending => (1, SERVICE_START_WAIT_HINT),
+        ServiceState::StopPending => (1, SERVICE_STOP_WAIT_HINT),
+        _ => (0, Duration::default()),
+    };
     ServiceStatus {
         service_type: ServiceType::OWN_PROCESS,
         current_state: state,
         controls_accepted: accepted,
         exit_code: ServiceExitCode::Win32(0),
-        checkpoint: 0,
-        wait_hint: if matches!(
-            state,
-            ServiceState::StartPending | ServiceState::StopPending
-        ) {
-            Duration::from_secs(10)
-        } else {
-            Duration::default()
-        },
+        checkpoint,
+        wait_hint,
         process_id: None,
     }
 }
@@ -290,4 +317,37 @@ fn service_config_path_from_args() -> Result<PathBuf, Box<dyn std::error::Error 
         index += 1;
     }
     default_service_config_path()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_pending_reports_checkpoint_and_wait_hint() {
+        let status = service_status(ServiceState::StartPending, ServiceControlAccept::empty());
+        assert_eq!(status.current_state, ServiceState::StartPending);
+        assert_eq!(status.checkpoint, 1);
+        assert_eq!(status.wait_hint, SERVICE_START_WAIT_HINT);
+        assert!(status.controls_accepted.is_empty());
+    }
+
+    #[test]
+    fn running_service_accepts_stop_and_shutdown() {
+        let accepted = ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN;
+        let status = service_status(ServiceState::Running, accepted);
+        assert_eq!(status.current_state, ServiceState::Running);
+        assert_eq!(status.controls_accepted, accepted);
+        assert_eq!(status.checkpoint, 0);
+        assert_eq!(status.wait_hint, Duration::default());
+    }
+
+    #[test]
+    fn stop_pending_reports_checkpoint_and_wait_hint() {
+        let status = service_status(ServiceState::StopPending, ServiceControlAccept::empty());
+        assert_eq!(status.current_state, ServiceState::StopPending);
+        assert_eq!(status.checkpoint, 1);
+        assert_eq!(status.wait_hint, SERVICE_STOP_WAIT_HINT);
+        assert!(status.controls_accepted.is_empty());
+    }
 }

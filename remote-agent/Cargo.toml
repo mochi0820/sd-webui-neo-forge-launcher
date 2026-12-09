@@ -1,0 +1,23 @@
+[package]
+name = "neoforge-remote-agent"
+version = "0.1.0"
+description = "Standalone remote agent core for SD WebUI Neo Forge Launcher"
+edition = "2024"
+license = "MIT"
+
+[[bin]]
+name = "neoforge-remote-agent"
+path = "src/main.rs"
+
+[dependencies]
+ctrlc = "3.4"
+directories = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"

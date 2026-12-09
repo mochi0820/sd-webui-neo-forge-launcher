@@ -71,8 +71,8 @@ fn parse_config_path(args: &[String]) -> Result<PathBuf, Box<dyn std::error::Err
 }
 
 fn default_service_config_path() -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
-    let program_data = std::env::var_os("PROGRAMDATA")
-        .ok_or("PROGRAMDATA environment variable is unavailable")?;
+    let program_data =
+        std::env::var_os("PROGRAMDATA").ok_or("PROGRAMDATA environment variable is unavailable")?;
     Ok(PathBuf::from(program_data)
         .join("NeoForge")
         .join("RemoteAgent")
@@ -94,9 +94,7 @@ fn with_service<T>(
     Ok(operation(&service)?)
 }
 
-fn install_service(
-    config_path: &Path,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+fn install_service(config_path: &Path) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let executable_path = std::env::current_exe()?;
     if let Some(parent) = config_path.parent() {
         fs::create_dir_all(parent)?;

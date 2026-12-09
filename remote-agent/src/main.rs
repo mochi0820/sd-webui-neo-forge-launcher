@@ -4,6 +4,9 @@ use std::process::ExitCode;
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 
+#[cfg(windows)]
+mod windows_service;
+
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -15,9 +18,14 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(windows)]
+    if args.first().is_some_and(|arg| arg == "service") {
+        return windows_service::run_command(&args[1..]);
+    }
+
     let mut config_path = default_config_path()?;
     let mut check_only = false;
-    let args: Vec<String> = std::env::args().skip(1).collect();
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
@@ -27,6 +35,12 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 config_path = PathBuf::from(value);
             }
             "--check" => check_only = true,
+            "--service-host" => {
+                #[cfg(windows)]
+                return windows_service::run_service_dispatcher(config_path);
+                #[cfg(not(windows))]
+                return Err("Windows Service hosting is only supported on Windows".into());
+            }
             "--help" | "-h" => {
                 print_help();
                 return Ok(());
@@ -85,6 +99,8 @@ fn print_help() {
          Options:\n\
            --config <PATH>  Read or create an agent JSON configuration file\n\
            --check          Validate configuration and exit\n\
+           --service-host   Run under the Windows Service Control Manager\n\
+           service <CMD>    Manage the Windows Service (install/start/stop/status/uninstall)\n\
            -h, --help       Print this help\n\
            -V, --version    Print version"
     );

@@ -55,7 +55,10 @@ impl AgentConfig {
     /// Load JSON configuration, creating a default file on first launch.
     pub fn load_or_create(path: impl AsRef<Path>) -> Result<Self, AgentError> {
         let path = path.as_ref();
-        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
             fs::create_dir_all(parent)?;
         }
         let config = if path.exists() {

@@ -123,7 +123,8 @@ fn install_service(
         ServiceAccess::QUERY_STATUS
             | ServiceAccess::START
             | ServiceAccess::STOP
-            | ServiceAccess::DELETE,
+            | ServiceAccess::DELETE
+            | ServiceAccess::CHANGE_CONFIG,
     )?;
     service.set_description("Background agent for Neo Forge remote access.")?;
     println!("Service installed with automatic startup.");
@@ -226,7 +227,11 @@ fn service_status(
         controls_accepted: accepted,
         exit_code: ServiceExitCode::Win32(0),
         checkpoint: 0,
-        wait_hint: Duration::from_secs(10),
+        wait_hint: if matches!(state, ServiceState::StartPending | ServiceState::StopPending) {
+            Duration::from_secs(10)
+        } else {
+            Duration::default()
+        },
         process_id: None,
     }
 }

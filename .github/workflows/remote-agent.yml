@@ -1,0 +1,43 @@
+name: Remote Agent
+
+on:
+  push:
+    paths:
+      - "remote-agent/**"
+      - ".github/workflows/remote-agent.yml"
+  pull_request:
+    paths:
+      - "remote-agent/**"
+      - ".github/workflows/remote-agent.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Rust checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path remote-agent/Cargo.toml -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path remote-agent/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --manifest-path remote-agent/Cargo.toml --all-targets
+
+      - name: Build
+        run: cargo build --manifest-path remote-agent/Cargo.toml --release
